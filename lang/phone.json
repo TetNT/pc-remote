@@ -102,7 +102,26 @@
   "Sent {n} file to the PC.": [
    "{n} Datei an den PC gesendet.",
    "{n} Dateien an den PC gesendet."
-  ]
+  ],
+  "Files from PC": "Dateien vom PC",
+  "Touch and hold a photo to save it to Photos.": "Foto gedrückt halten, um es in Fotos zu sichern.",
+  "Download all (.zip)": "Alle laden (.zip)",
+  "Download": "Laden",
+  "{n} file": [
+   "{n} Datei",
+   "{n} Dateien"
+  ],
+  "Waiting for the PC to accept {n} file…": [
+   "Warte, bis der PC {n} Datei annimmt…",
+   "Warte, bis der PC {n} Dateien annimmt…"
+  ],
+  "The PC declined the files.": "Der PC hat die Dateien abgelehnt.",
+  "Nobody answered on the PC. Try again.": "Am PC hat niemand geantwortet. Versuchen Sie es erneut.",
+  "Cancelled.": "Abgebrochen.",
+  "Too many requests are waiting on the PC. Try again later.": "Am PC warten zu viele Anfragen. Versuchen Sie es später erneut.",
+  "The PC didn't accept this file.": "Der PC hat diese Datei nicht angenommen.",
+  "This file is no longer offered by the PC.": "Der PC bietet diese Datei nicht mehr an.",
+  "This file is no longer on the PC.": "Diese Datei ist nicht mehr auf dem PC."
  },
  "fr": {
   "connecting…": "connexion…",
@@ -207,7 +226,26 @@
   "Sent {n} file to the PC.": [
    "{n} fichier envoyé au PC.",
    "{n} fichiers envoyés au PC."
-  ]
+  ],
+  "Files from PC": "Fichiers du PC",
+  "Touch and hold a photo to save it to Photos.": "Maintenez le doigt sur une photo pour l'enregistrer dans Photos.",
+  "Download all (.zip)": "Tout télécharger (.zip)",
+  "Download": "Télécharger",
+  "{n} file": [
+   "{n} fichier",
+   "{n} fichiers"
+  ],
+  "Waiting for the PC to accept {n} file…": [
+   "En attente de l'accord du PC pour {n} fichier…",
+   "En attente de l'accord du PC pour {n} fichiers…"
+  ],
+  "The PC declined the files.": "Le PC a refusé les fichiers.",
+  "Nobody answered on the PC. Try again.": "Personne n'a répondu sur le PC. Réessayez.",
+  "Cancelled.": "Annulé.",
+  "Too many requests are waiting on the PC. Try again later.": "Trop de demandes attendent sur le PC. Réessayez plus tard.",
+  "The PC didn't accept this file.": "Le PC n'a pas accepté ce fichier.",
+  "This file is no longer offered by the PC.": "Le PC ne propose plus ce fichier.",
+  "This file is no longer on the PC.": "Ce fichier n'est plus sur le PC."
  },
  "es": {
   "connecting…": "conectando…",
@@ -312,7 +350,26 @@
   "Sent {n} file to the PC.": [
    "{n} archivo enviado al PC.",
    "{n} archivos enviados al PC."
-  ]
+  ],
+  "Files from PC": "Archivos del PC",
+  "Touch and hold a photo to save it to Photos.": "Mantén pulsada una foto para guardarla en Fotos.",
+  "Download all (.zip)": "Descargar todo (.zip)",
+  "Download": "Descargar",
+  "{n} file": [
+   "{n} archivo",
+   "{n} archivos"
+  ],
+  "Waiting for the PC to accept {n} file…": [
+   "Esperando a que el PC acepte {n} archivo…",
+   "Esperando a que el PC acepte {n} archivos…"
+  ],
+  "The PC declined the files.": "El PC rechazó los archivos.",
+  "Nobody answered on the PC. Try again.": "Nadie respondió en el PC. Inténtalo de nuevo.",
+  "Cancelled.": "Cancelado.",
+  "Too many requests are waiting on the PC. Try again later.": "Hay demasiadas solicitudes esperando en el PC. Inténtalo más tarde.",
+  "The PC didn't accept this file.": "El PC no aceptó este archivo.",
+  "This file is no longer offered by the PC.": "El PC ya no ofrece este archivo.",
+  "This file is no longer on the PC.": "Este archivo ya no está en el PC."
  },
  "nl": {
   "connecting…": "verbinden…",
@@ -417,7 +474,26 @@
   "Sent {n} file to the PC.": [
    "{n} bestand naar de pc gestuurd.",
    "{n} bestanden naar de pc gestuurd."
-  ]
+  ],
+  "Files from PC": "Bestanden van pc",
+  "Touch and hold a photo to save it to Photos.": "Houd een foto ingedrukt om hem in Foto's te bewaren.",
+  "Download all (.zip)": "Alles downloaden (.zip)",
+  "Download": "Downloaden",
+  "{n} file": [
+   "{n} bestand",
+   "{n} bestanden"
+  ],
+  "Waiting for the PC to accept {n} file…": [
+   "Wachten tot de pc {n} bestand accepteert…",
+   "Wachten tot de pc {n} bestanden accepteert…"
+  ],
+  "The PC declined the files.": "De pc heeft de bestanden geweigerd.",
+  "Nobody answered on the PC. Try again.": "Niemand reageerde op de pc. Probeer het opnieuw.",
+  "Cancelled.": "Geannuleerd.",
+  "Too many requests are waiting on the PC. Try again later.": "Er wachten te veel verzoeken op de pc. Probeer het later opnieuw.",
+  "The PC didn't accept this file.": "De pc heeft dit bestand niet geaccepteerd.",
+  "This file is no longer offered by the PC.": "De pc biedt dit bestand niet meer aan.",
+  "This file is no longer on the PC.": "Dit bestand staat niet meer op de pc."
  },
  "ru": {
   "connecting…": "подключение…",
@@ -525,7 +601,28 @@
    "{n} файл отправлен на ПК.",
    "{n} файла отправлено на ПК.",
    "{n} файлов отправлено на ПК."
-  ]
+  ],
+  "Files from PC": "Файлы с ПК",
+  "Touch and hold a photo to save it to Photos.": "Нажмите и удерживайте фото, чтобы сохранить его в «Фото».",
+  "Download all (.zip)": "Скачать всё (.zip)",
+  "Download": "Скачать",
+  "{n} file": [
+   "{n} файл",
+   "{n} файла",
+   "{n} файлов"
+  ],
+  "Waiting for the PC to accept {n} file…": [
+   "Ждём, пока ПК примет {n} файл…",
+   "Ждём, пока ПК примет {n} файла…",
+   "Ждём, пока ПК примет {n} файлов…"
+  ],
+  "The PC declined the files.": "ПК отклонил файлы.",
+  "Nobody answered on the PC. Try again.": "На ПК никто не ответил. Попробуйте ещё раз.",
+  "Cancelled.": "Отменено.",
+  "Too many requests are waiting on the PC. Try again later.": "На ПК ждёт слишком много запросов. Попробуйте позже.",
+  "The PC didn't accept this file.": "ПК не принял этот файл.",
+  "This file is no longer offered by the PC.": "ПК больше не предлагает этот файл.",
+  "This file is no longer on the PC.": "Этого файла больше нет на ПК."
  },
  "uk": {
   "connecting…": "підключення…",
@@ -633,6 +730,27 @@
    "{n} файл надіслано на ПК.",
    "{n} файли надіслано на ПК.",
    "{n} файлів надіслано на ПК."
-  ]
+  ],
+  "Files from PC": "Файли з ПК",
+  "Touch and hold a photo to save it to Photos.": "Натисніть і утримуйте фото, щоб зберегти його у «Фото».",
+  "Download all (.zip)": "Завантажити все (.zip)",
+  "Download": "Завантажити",
+  "{n} file": [
+   "{n} файл",
+   "{n} файли",
+   "{n} файлів"
+  ],
+  "Waiting for the PC to accept {n} file…": [
+   "Чекаємо, доки ПК прийме {n} файл…",
+   "Чекаємо, доки ПК прийме {n} файли…",
+   "Чекаємо, доки ПК прийме {n} файлів…"
+  ],
+  "The PC declined the files.": "ПК відхилив файли.",
+  "Nobody answered on the PC. Try again.": "На ПК ніхто не відповів. Спробуйте ще раз.",
+  "Cancelled.": "Скасовано.",
+  "Too many requests are waiting on the PC. Try again later.": "На ПК чекає забагато запитів. Спробуйте пізніше.",
+  "The PC didn't accept this file.": "ПК не прийняв цей файл.",
+  "This file is no longer offered by the PC.": "ПК більше не пропонує цей файл.",
+  "This file is no longer on the PC.": "Цього файлу більше немає на ПК."
  }
 }

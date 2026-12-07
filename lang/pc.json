@@ -24,8 +24,6 @@
   "Server is off": "Server ist aus",
   "Turn it on to connect your phone.": "Schalten Sie ihn ein, um das Handy zu verbinden.",
   "Copy phone link": "Handy-Link kopieren",
-  "Send text to phone": "Text an Handy senden",
-  "Enter to send, Shift+Enter for a new line": "Eingabe zum Senden, Umschalt+Eingabe für neue Zeile",
   "Send to phone": "An Handy senden",
   "Nothing to send": "Nichts zu senden",
   "Waiting for phone…": "Warte auf Handy…",
@@ -162,7 +160,29 @@
   "Text copied to clipboard ({n} character)": [
    "Text in die Zwischenablage kopiert ({n} Zeichen)",
    "Text in die Zwischenablage kopiert ({n} Zeichen)"
-  ]
+  ],
+  "Text, or paste or drop files. Enter sends.": "Text, oder Dateien einfügen/ablegen. Eingabe sendet.",
+  "Send files to phone (you can also paste or drop them here)": "Dateien ans Handy senden (oder hier einfügen bzw. ablegen)",
+  "Send files to phone": "Dateien ans Handy senden",
+  "Waiting for phone… ({n} file)": [
+   "Warte auf Handy… ({n} Datei)",
+   "Warte auf Handy… ({n} Dateien)"
+  ],
+  "{done} of {total} on the phone": "{done} von {total} am Handy",
+  "{name} wants to send you {n} file. Click to review.": [
+   "{name} möchte Ihnen {n} Datei senden. Zum Prüfen klicken.",
+   "{name} möchte Ihnen {n} Dateien senden. Zum Prüfen klicken."
+  ],
+  "{name} wants to send you {n} file ({size})": [
+   "{name} möchte Ihnen {n} Datei senden ({size})",
+   "{name} möchte Ihnen {n} Dateien senden ({size})"
+  ],
+  "(+{n} more)": "(+{n} weitere)",
+  "and {n} more": "und {n} weitere",
+  "Accept": "Annehmen",
+  "Decline": "Ablehnen",
+  "Ask before receiving files": "Vor dem Empfangen von Dateien fragen",
+  "On: files from a phone wait until you accept them here. Off: they're saved right away.": "Ein: Dateien vom Handy warten, bis Sie sie hier annehmen. Aus: Sie werden sofort gespeichert."
  },
  "fr": {
   "On": "Activé",
@@ -189,8 +209,6 @@
   "Server is off": "Le serveur est arrêté",
   "Turn it on to connect your phone.": "Activez-le pour connecter votre téléphone.",
   "Copy phone link": "Copier le lien",
-  "Send text to phone": "Envoyer du texte au téléphone",
-  "Enter to send, Shift+Enter for a new line": "Entrée pour envoyer, Maj+Entrée pour un retour à la ligne",
   "Send to phone": "Envoyer au téléphone",
   "Nothing to send": "Rien à envoyer",
   "Waiting for phone…": "En attente du téléphone…",
@@ -327,7 +345,29 @@
   "Text copied to clipboard ({n} character)": [
    "Texte copié dans le presse-papiers ({n} caractère)",
    "Texte copié dans le presse-papiers ({n} caractères)"
-  ]
+  ],
+  "Text, or paste or drop files. Enter sends.": "Texte, ou collez/déposez des fichiers. Entrée envoie.",
+  "Send files to phone (you can also paste or drop them here)": "Envoyer des fichiers au téléphone (ou les coller ou déposer ici)",
+  "Send files to phone": "Envoyer des fichiers au téléphone",
+  "Waiting for phone… ({n} file)": [
+   "En attente du téléphone… ({n} fichier)",
+   "En attente du téléphone… ({n} fichiers)"
+  ],
+  "{done} of {total} on the phone": "{done} sur {total} sur le téléphone",
+  "{name} wants to send you {n} file. Click to review.": [
+   "{name} veut vous envoyer {n} fichier. Cliquez pour vérifier.",
+   "{name} veut vous envoyer {n} fichiers. Cliquez pour vérifier."
+  ],
+  "{name} wants to send you {n} file ({size})": [
+   "{name} veut vous envoyer {n} fichier ({size})",
+   "{name} veut vous envoyer {n} fichiers ({size})"
+  ],
+  "(+{n} more)": "(+{n} autres)",
+  "and {n} more": "et {n} autres",
+  "Accept": "Accepter",
+  "Decline": "Refuser",
+  "Ask before receiving files": "Demander avant de recevoir des fichiers",
+  "On: files from a phone wait until you accept them here. Off: they're saved right away.": "Activé : les fichiers du téléphone attendent que vous les acceptiez ici. Désactivé : ils sont enregistrés tout de suite."
  },
  "es": {
   "On": "Activado",
@@ -354,8 +394,6 @@
   "Server is off": "El servidor está apagado",
   "Turn it on to connect your phone.": "Actívalo para conectar el teléfono.",
   "Copy phone link": "Copiar enlace",
-  "Send text to phone": "Enviar texto al teléfono",
-  "Enter to send, Shift+Enter for a new line": "Intro para enviar, Mayús+Intro para nueva línea",
   "Send to phone": "Enviar al teléfono",
   "Nothing to send": "Nada que enviar",
   "Waiting for phone…": "Esperando al teléfono…",
@@ -492,7 +530,29 @@
   "Text copied to clipboard ({n} character)": [
    "Texto copiado al portapapeles ({n} carácter)",
    "Texto copiado al portapapeles ({n} caracteres)"
-  ]
+  ],
+  "Text, or paste or drop files. Enter sends.": "Texto, o pega/suelta archivos. Intro envía.",
+  "Send files to phone (you can also paste or drop them here)": "Enviar archivos al teléfono (también puedes pegarlos o soltarlos aquí)",
+  "Send files to phone": "Enviar archivos al teléfono",
+  "Waiting for phone… ({n} file)": [
+   "Esperando al teléfono… ({n} archivo)",
+   "Esperando al teléfono… ({n} archivos)"
+  ],
+  "{done} of {total} on the phone": "{done} de {total} en el teléfono",
+  "{name} wants to send you {n} file. Click to review.": [
+   "{name} quiere enviarte {n} archivo. Haz clic para revisarlo.",
+   "{name} quiere enviarte {n} archivos. Haz clic para revisarlos."
+  ],
+  "{name} wants to send you {n} file ({size})": [
+   "{name} quiere enviarte {n} archivo ({size})",
+   "{name} quiere enviarte {n} archivos ({size})"
+  ],
+  "(+{n} more)": "(+{n} más)",
+  "and {n} more": "y {n} más",
+  "Accept": "Aceptar",
+  "Decline": "Rechazar",
+  "Ask before receiving files": "Preguntar antes de recibir archivos",
+  "On: files from a phone wait until you accept them here. Off: they're saved right away.": "Activado: los archivos del teléfono esperan a que los aceptes aquí. Desactivado: se guardan al instante."
  },
  "nl": {
   "On": "Aan",
@@ -519,8 +579,6 @@
   "Server is off": "Server staat uit",
   "Turn it on to connect your phone.": "Zet hem aan om je telefoon te verbinden.",
   "Copy phone link": "Telefoonlink kopiëren",
-  "Send text to phone": "Tekst naar telefoon sturen",
-  "Enter to send, Shift+Enter for a new line": "Enter om te verzenden, Shift+Enter voor een nieuwe regel",
   "Send to phone": "Naar telefoon sturen",
   "Nothing to send": "Niets te versturen",
   "Waiting for phone…": "Wachten op telefoon…",
@@ -657,7 +715,29 @@
   "Text copied to clipboard ({n} character)": [
    "Tekst gekopieerd naar klembord ({n} teken)",
    "Tekst gekopieerd naar klembord ({n} tekens)"
-  ]
+  ],
+  "Text, or paste or drop files. Enter sends.": "Tekst, of plak/sleep bestanden. Enter verstuurt.",
+  "Send files to phone (you can also paste or drop them here)": "Bestanden naar telefoon sturen (of plak of sleep ze hierheen)",
+  "Send files to phone": "Bestanden naar telefoon sturen",
+  "Waiting for phone… ({n} file)": [
+   "Wacht op telefoon… ({n} bestand)",
+   "Wacht op telefoon… ({n} bestanden)"
+  ],
+  "{done} of {total} on the phone": "{done} van {total} op de telefoon",
+  "{name} wants to send you {n} file. Click to review.": [
+   "{name} wil je {n} bestand sturen. Klik om te bekijken.",
+   "{name} wil je {n} bestanden sturen. Klik om te bekijken."
+  ],
+  "{name} wants to send you {n} file ({size})": [
+   "{name} wil je {n} bestand sturen ({size})",
+   "{name} wil je {n} bestanden sturen ({size})"
+  ],
+  "(+{n} more)": "(+{n} meer)",
+  "and {n} more": "en {n} meer",
+  "Accept": "Accepteren",
+  "Decline": "Weigeren",
+  "Ask before receiving files": "Vragen voordat bestanden binnenkomen",
+  "On: files from a phone wait until you accept them here. Off: they're saved right away.": "Aan: bestanden van een telefoon wachten tot je ze hier accepteert. Uit: ze worden meteen opgeslagen."
  },
  "ru": {
   "On": "Вкл.",
@@ -684,8 +764,6 @@
   "Server is off": "Сервер выключен",
   "Turn it on to connect your phone.": "Включите его, чтобы подключить телефон.",
   "Copy phone link": "Копировать ссылку",
-  "Send text to phone": "Отправить текст на телефон",
-  "Enter to send, Shift+Enter for a new line": "Enter — отправить, Shift+Enter — новая строка",
   "Send to phone": "Отправить на телефон",
   "Nothing to send": "Нечего отправлять",
   "Waiting for phone…": "Ждём телефон…",
@@ -828,7 +906,32 @@
    "Текст скопирован в буфер обмена ({n} символ)",
    "Текст скопирован в буфер обмена ({n} символа)",
    "Текст скопирован в буфер обмена ({n} символов)"
-  ]
+  ],
+  "Text, or paste or drop files. Enter sends.": "Текст или вставьте/перетащите файлы. Enter — отправить.",
+  "Send files to phone (you can also paste or drop them here)": "Отправить файлы на телефон (или вставьте либо перетащите их сюда)",
+  "Send files to phone": "Отправить файлы на телефон",
+  "Waiting for phone… ({n} file)": [
+   "Ожидание телефона… ({n} файл)",
+   "Ожидание телефона… ({n} файла)",
+   "Ожидание телефона… ({n} файлов)"
+  ],
+  "{done} of {total} on the phone": "{done} из {total} на телефоне",
+  "{name} wants to send you {n} file. Click to review.": [
+   "{name} хочет отправить вам {n} файл. Нажмите, чтобы посмотреть.",
+   "{name} хочет отправить вам {n} файла. Нажмите, чтобы посмотреть.",
+   "{name} хочет отправить вам {n} файлов. Нажмите, чтобы посмотреть."
+  ],
+  "{name} wants to send you {n} file ({size})": [
+   "{name} хочет отправить вам {n} файл ({size})",
+   "{name} хочет отправить вам {n} файла ({size})",
+   "{name} хочет отправить вам {n} файлов ({size})"
+  ],
+  "(+{n} more)": "(ещё {n})",
+  "and {n} more": "и ещё {n}",
+  "Accept": "Принять",
+  "Decline": "Отклонить",
+  "Ask before receiving files": "Спрашивать перед получением файлов",
+  "On: files from a phone wait until you accept them here. Off: they're saved right away.": "Вкл.: файлы с телефона ждут, пока вы примете их здесь. Выкл.: они сохраняются сразу."
  },
  "uk": {
   "On": "Увімк.",
@@ -855,8 +958,6 @@
   "Server is off": "Сервер вимкнено",
   "Turn it on to connect your phone.": "Увімкніть його, щоб підключити телефон.",
   "Copy phone link": "Копіювати посилання",
-  "Send text to phone": "Надіслати текст на телефон",
-  "Enter to send, Shift+Enter for a new line": "Enter — надіслати, Shift+Enter — новий рядок",
   "Send to phone": "Надіслати на телефон",
   "Nothing to send": "Нічого надсилати",
   "Waiting for phone…": "Чекаємо на телефон…",
@@ -999,6 +1100,31 @@
    "Текст скопійовано в буфер обміну ({n} символ)",
    "Текст скопійовано в буфер обміну ({n} символи)",
    "Текст скопійовано в буфер обміну ({n} символів)"
-  ]
+  ],
+  "Text, or paste or drop files. Enter sends.": "Текст або вставте/перетягніть файли. Enter — надіслати.",
+  "Send files to phone (you can also paste or drop them here)": "Надіслати файли на телефон (або вставте чи перетягніть їх сюди)",
+  "Send files to phone": "Надіслати файли на телефон",
+  "Waiting for phone… ({n} file)": [
+   "Очікування телефона… ({n} файл)",
+   "Очікування телефона… ({n} файли)",
+   "Очікування телефона… ({n} файлів)"
+  ],
+  "{done} of {total} on the phone": "{done} з {total} на телефоні",
+  "{name} wants to send you {n} file. Click to review.": [
+   "{name} хоче надіслати вам {n} файл. Натисніть, щоб переглянути.",
+   "{name} хоче надіслати вам {n} файли. Натисніть, щоб переглянути.",
+   "{name} хоче надіслати вам {n} файлів. Натисніть, щоб переглянути."
+  ],
+  "{name} wants to send you {n} file ({size})": [
+   "{name} хоче надіслати вам {n} файл ({size})",
+   "{name} хоче надіслати вам {n} файли ({size})",
+   "{name} хоче надіслати вам {n} файлів ({size})"
+  ],
+  "(+{n} more)": "(ще {n})",
+  "and {n} more": "і ще {n}",
+  "Accept": "Прийняти",
+  "Decline": "Відхилити",
+  "Ask before receiving files": "Питати перед отриманням файлів",
+  "On: files from a phone wait until you accept them here. Off: they're saved right away.": "Увімк.: файли з телефона чекають, доки ви приймете їх тут. Вимк.: вони зберігаються одразу."
  }
 }

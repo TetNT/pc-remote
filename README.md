@@ -14,7 +14,7 @@ Control your Windows PC from your phone over your home Wi-Fi. There's no app to 
 
 - **Volume and media:** volume slider, mute, play/pause, previous and next.
 - **Touchpad:** move, tap to click, two-finger scroll and right-click, drag.
-- **Files and text:** send photos and files to the PC (saved in `Downloads\PC Remote`), copy text to the PC clipboard, and send text from the PC to the phone.
+- **Files and text, both ways:** send photos and files to the PC (saved in `Downloads\PC Remote`) once you accept them there, and copy text to the PC clipboard. From the PC, send text, files or pasted pictures to the phone, several at once, and download them there one by one or as a .zip.
 - **Power:** sleep and shut down, with a cancel countdown.
 - **Per-device permissions:** each phone has to be approved on the PC. You choose what it may do (media, mouse, files, power, managing other devices), and can block it at any time.
 - **Tray app:** Windows 11-style flyout with an on/off switch, QR code, recent files and settings. It stops automatically after a period of inactivity and pauses on public networks.

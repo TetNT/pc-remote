@@ -70,6 +70,20 @@
   #fromPcText { white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto;
     background: var(--btn); border-radius: 14px; padding: 12px; margin-bottom: 10px;
     font-size: 16px; -webkit-user-select: text; user-select: text; }
+  #pcFiles { display: none; box-shadow: 0 0 0 2px var(--accent) inset; }
+  #pcFiles.show { display: block; }
+  #pcFileList { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; max-height: 50vh; overflow-y: auto; }
+  .pcf { display: flex; align-items: center; gap: 10px; background: var(--btn); border-radius: 12px; padding: 8px; }
+  .pcf .thumb { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 8px; object-fit: cover;
+    background: var(--card); display: flex; align-items: center; justify-content: center; font-size: 26px;
+    -webkit-touch-callout: default; }
+  .pcf .meta { flex: 1; min-width: 0; font-size: 15px; }
+  .pcf .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcf .size { color: var(--muted); font-size: 13px; }
+  .pcf a { flex: 0 0 auto; padding: 9px 12px; border-radius: 9px; background: var(--accent); color: #fff;
+    text-decoration: none; font-size: 14px; font-weight: 600; }
+  #pcFilesHint { color: var(--muted); font-size: 13px; margin-bottom: 10px; display: none; }
+  #pcFilesHint.show { display: block; }
   #err { color: #ff9592; font-size: 14px; text-align: center; min-height: 1.3em; }
   #devices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 15px; }
   #devices div { display: flex; justify-content: space-between; gap: 10px; }
@@ -110,6 +124,16 @@
     <div class="row">
       <button class="text" id="dismissBtn" data-i18n>Dismiss</button>
       <button class="text primary" id="copyPcBtn" data-i18n>Copy</button>
+    </div>
+  </section>
+
+  <section id="pcFiles" data-perm="transfer">
+    <div class="label"><span data-i18n>Files from PC</span> <span id="pcFilesCount" style="text-transform:none;letter-spacing:0"></span></div>
+    <div id="pcFileList"></div>
+    <div id="pcFilesHint" data-i18n>Touch and hold a photo to save it to Photos.</div>
+    <div class="row">
+      <button class="text" id="pcFilesDismiss" data-i18n>Dismiss</button>
+      <button class="text primary" id="pcFilesAll" data-i18n>Download all (.zip)</button>
     </div>
   </section>
 
@@ -264,6 +288,7 @@
       if (!perms.length) err.textContent = _("This device has no permissions yet. Choose some on the PC: PC Remote > Devices.");
     }
     if (s.pc_text_id !== undefined) checkPcText(s.pc_text_id);
+    if (s.pc_files_id !== undefined) checkPcFiles(s.pc_files_id);
     if (s.devices) renderDevices(s.devices);
     if (s.volume === undefined) return;
     if (!dragging) vol.value = s.volume;
@@ -373,6 +398,72 @@
     $("fromPc").classList.remove("show");
   });
 
+  // ---- Files from PC: chosen, dropped or pasted in the PC's flyout
+  // Downloads are plain links (so Safari saves them), signed in the query string when tapped.
+  let pcFilesSeen = 0, fetchingFiles = false, pcFileItems = [];
+  let dismissedFilesId = +localStorage.getItem("pcremote_dismissed_files") || 0;
+  function signedUrl(path, extra = "") {
+    const h = PCR.sign("GET", path, "");
+    return `${path}?id=${h["X-Device-Id"]}&ctr=${h["X-Ctr"]}&sig=${h["X-Sig"]}${extra}`;
+  }
+  const fmtSize = (b) => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(0) + " KB" : fmtMB(b);
+
+  async function checkPcFiles(id) {
+    if (id === pcFilesSeen || fetchingFiles) return;
+    if (!id || id <= dismissedFilesId) { pcFilesSeen = id; $("pcFiles").classList.remove("show"); return; }
+    fetchingFiles = true;
+    try {
+      const r = await PCR.request("GET", "/api/pc-files");
+      if (r.ok && r.json.files) { pcFilesSeen = id; showPcFiles(r.json.files.filter((f) => f.id > dismissedFilesId)); }
+    } catch {}
+    fetchingFiles = false;
+  }
+
+  function showPcFiles(files) {
+    pcFileItems = files.slice().reverse();          // newest first
+    const list = $("pcFileList");
+    list.replaceChildren(...pcFileItems.map((f) => {
+      const row = document.createElement("div");
+      row.className = "pcf";
+      let thumb;
+      if (f.image && f.size < 25 * 1048576) {
+        thumb = document.createElement("img");
+        thumb.src = signedUrl("/api/pc-file/" + f.id, "&view=1");
+        thumb.alt = f.name;
+      } else {
+        thumb = document.createElement("div");
+        thumb.textContent = f.image ? "🖼️" : "📄";
+      }
+      thumb.classList.add("thumb");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.innerHTML = `<div class="name"></div><div class="size"></div>`;
+      meta.querySelector(".name").textContent = f.name;
+      meta.querySelector(".size").textContent = fmtSize(f.size);
+      const a = document.createElement("a");
+      a.textContent = _("Download");
+      a.href = "#";
+      a.setAttribute("download", f.name);
+      a.addEventListener("click", () => { a.href = signedUrl("/api/pc-file/" + f.id); });  // fresh signature
+      row.append(thumb, meta, a);
+      return row;
+    }));
+    $("pcFilesCount").textContent = _n("{n} file", "{n} files", files.length);
+    $("pcFilesHint").classList.toggle("show", files.some((f) => f.image));
+    $("pcFilesAll").style.display = files.length > 1 ? "" : "none";
+    $("pcFiles").classList.toggle("show", files.length > 0);
+    if (files.length) $("pcFiles").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("pcFilesAll").addEventListener("click", () => {
+    if (pcFileItems.length) location.href = signedUrl("/api/pc-zip/" + pcFileItems.map((f) => f.id).join(","));
+  });
+  $("pcFilesDismiss").addEventListener("click", () => {
+    dismissedFilesId = Math.max(dismissedFilesId, ...pcFileItems.map((f) => f.id));
+    localStorage.setItem("pcremote_dismissed_files", String(dismissedFilesId));
+    $("pcFiles").classList.remove("show");
+  });
+
   // ---- Send to PC: text -> clipboard
   const sendMsg = $("sendMsg");
   function say(text, cls = "") { sendMsg.textContent = text; sendMsg.className = cls; }
@@ -387,19 +478,40 @@
     $("clipBtn").disabled = true;
     const r = await api("clipboard", { text });
     $("clipBtn").disabled = false;
-    if (r) { say(_n("Copied to PC clipboard ({n} character).", "Copied to PC clipboard ({n} characters).", r.chars), "ok"); $("clipText").value = ""; }
+    if (r) { say(_n("Copied to PC clipboard ({n} character).", "Copied to PC clipboard ({n} characters).", r.chars), "ok"); }
   });
 
   // ---- Send to PC: files -> folder (sent one by one, with progress)
-  function uploadOne(file, onProgress) {
+  // The PC first gets the list of files (names and sizes) and may have to accept it.
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function offerFiles(files) {
+    const r = await PCR.request("POST", "/api/offer",
+      JSON.stringify({ files: files.map((f) => ({ name: f.name || "upload", size: f.size })) }));
+    if (!r.ok) throw new Error(I18N.err(r.json, _("Refused by the PC")));
+    let state = r.json.state;
+    if (state === "pending") say(_n("Waiting for the PC to accept {n} file…", "Waiting for the PC to accept {n} files…", files.length));
+    while (state === "pending") {
+      await sleep(1500);
+      const s = await PCR.request("POST", "/api/offer/status", JSON.stringify({ offer: r.json.offer }));
+      if (!s.ok) throw new Error(I18N.err(s.json, _("Refused by the PC")));
+      state = s.json.state;
+    }
+    if (state === "accepted") return r.json.offer;
+    throw new Error(state === "declined" ? _("The PC declined the files.")
+                    : state === "expired" ? _("Nobody answered on the PC. Try again.")
+                    : _("Cancelled."));
+  }
+
+  function uploadOne(file, offer, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/upload");
       const name = encodeURIComponent(file.name || "upload");
       // the name and size are signed; the PC checks them against what arrives
-      const signed = PCR.sign("POST", "/api/upload", `${name}\n${file.size}`);
+      const signed = PCR.sign("POST", "/api/upload", `${offer}\n${name}\n${file.size}`);
       for (const [h, v] of Object.entries(signed)) xhr.setRequestHeader(h, v);
       xhr.setRequestHeader("X-Filename", name);
+      xhr.setRequestHeader("X-Offer", offer);
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
       xhr.onload = () => {
         let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
@@ -417,13 +529,15 @@
     ev.target.value = "";
     if (!files.length) return;
     const total = files.reduce((s, f) => s + f.size, 0) || 1;
-    let done = 0, ok = 0;
+    let done = 0, ok = 0, offer;
     $("fileBtn").disabled = true;
+    try { offer = await offerFiles(files); }
+    catch (e) { say(e.message, "bad"); $("fileBtn").disabled = false; return; }
     $("progress").classList.add("show");
     for (const [i, f] of files.entries()) {
       say(_("Sending {i} of {n}: {name} ({size})…", { i: i + 1, n: files.length, name: f.name, size: fmtMB(f.size) }));
       try {
-        await uploadOne(f, (loaded) => { $("progressBar").style.width = ((done + loaded) / total * 100) + "%"; });
+        await uploadOne(f, offer, (loaded) => { $("progressBar").style.width = ((done + loaded) / total * 100) + "%"; });
         ok++;
       } catch (e) {
         say(_("Failed on {name}: {why}", { name: f.name, why: e.message }), "bad");

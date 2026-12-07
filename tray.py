@@ -13,15 +13,16 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QProcess, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QObject, QProcess, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPainterPath, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import (QApplication, QSizePolicy, QFrame, QHBoxLayout, QLabel, QStackedWidget,
+from PySide6.QtWidgets import (QApplication, QFileDialog, QSizePolicy, QFrame, QHBoxLayout, QLabel, QStackedWidget,
                                QSystemTrayIcon, QVBoxLayout, QWidget)
 
 import qrcode
-from qfluentwidgets import (BodyLabel, CaptionLabel, CardWidget, CheckBox, ComboBox, FluentIcon,
+from qfluentwidgets import (BodyLabel, CaptionLabel, CardWidget, CheckBox, ComboBox, FluentIcon, ToolButton,
                             HorizontalSeparator, IconWidget, LineEdit, PlainTextEdit,
                             PrimaryPushButton, PrimaryToolButton, PushButton, ScrollArea, StrongBodyLabel, SwitchButton, Theme,
                             ToolTipFilter, TransparentPushButton, TransparentToolButton, isDarkTheme,
@@ -107,6 +108,35 @@ class Bridge(QObject):
     pc_text_seen = Signal(int)
     remote_stop = Signal(str)
     devices_changed = Signal()
+    offers_changed = Signal()
+    pc_file_taken = Signal(int)
+
+
+class SendBox(PlainTextEdit):
+    """The 'Send to phone' box: text as usual, but files and pictures that are pasted or
+    dropped in go to the phone as files."""
+    files_given = Signal(list)
+
+    @staticmethod
+    def local_files(mime):
+        return [u.toLocalFile() for u in mime.urls() if u.isLocalFile() and os.path.isfile(u.toLocalFile())]
+
+    def canInsertFromMimeData(self, mime):
+        return bool(self.local_files(mime)) or mime.hasImage() or super().canInsertFromMimeData(mime)
+
+    def insertFromMimeData(self, mime):
+        files = self.local_files(mime)
+        if files:
+            self.files_given.emit(files)
+        elif mime.hasImage() and not mime.hasText():
+            data = QByteArray()
+            buf = QBuffer(data)
+            buf.open(QIODevice.WriteOnly)
+            img = mime.imageData()
+            if img is not None and not img.isNull() and img.save(buf, "PNG"):
+                self.files_given.emit([str(server.save_pasted_image(bytes(data)))])
+        else:
+            super().insertFromMimeData(mime)
 
 
 # ---------------------------------------------------------------- recent files row
@@ -350,6 +380,19 @@ class SettingsPage(QWidget):
         v.addWidget(self.net)
         v.addSpacing(14)
 
+        # Ask before receiving files
+        row = QHBoxLayout()
+        row.addLayout(section("Ask before receiving files",
+                              "On: files from a phone wait until you accept them here. Off: they're "
+                              "saved right away."), 1)
+        self.ask_files = SwitchButton(self)
+        self.ask_files.setOnText(_("On"))
+        self.ask_files.setOffText(_("Off"))
+        self.ask_files.checkedChanged.connect(self.set_ask_files)
+        row.addWidget(self.ask_files, 0, Qt.AlignTop)
+        v.addLayout(row)
+        v.addSpacing(14)
+
         # Public networks
         row = QHBoxLayout()
         pub = section("Allow on public networks",
@@ -390,8 +433,9 @@ class SettingsPage(QWidget):
 
     def load(self):
         """Read the current values (called each time the page is opened)."""
-        for w in (self.autostart, self.idle, self.net, self.public, self.lang, self.port):
+        for w in (self.autostart, self.idle, self.net, self.public, self.lang, self.port, self.ask_files):
             w.blockSignals(True)
+        self.ask_files.setChecked(bool(server.CONFIG.get("ask_before_receiving", True)))
         saved = server.CONFIG.get("language", "")
         self.lang.setCurrentIndex(self.lang_codes.index(saved) if saved in self.lang_codes else 0)
         self.autostart.setChecked(autostart.is_enabled())
@@ -428,7 +472,7 @@ class SettingsPage(QWidget):
             self.port.addItem(str(p) if ours or server.port_free(p) else _("{port}  (used by another app)", port=p))
         self.port.setCurrentIndex(self.port_values.index(current))
 
-        for w in (self.autostart, self.idle, self.net, self.public, self.lang, self.port):
+        for w in (self.autostart, self.idle, self.net, self.public, self.lang, self.port, self.ask_files):
             w.blockSignals(False)
 
     server_running = staticmethod(lambda: False)   # set by the flyout
@@ -463,6 +507,10 @@ class SettingsPage(QWidget):
             server.save_config(language=code)
             server.log(f"language: {code or 'automatic'}")
             self.language_changed.emit()
+
+    def set_ask_files(self, on):
+        server.save_config(ask_before_receiving=bool(on))
+        server.log(f"ask before receiving files: {'on' if on else 'off'}")
 
     def set_public(self, on):
         server.save_config(allow_public_networks=bool(on))
@@ -785,6 +833,31 @@ class Flyout(FramelessWindow):
         self.ask.hide()
         lay.addWidget(self.ask)
 
+        # a phone wants to send files (when asking first is on)
+        self.offer = CardWidget(body)
+        ov_ = QVBoxLayout(self.offer)
+        ov_.setContentsMargins(12, 10, 10, 10)
+        ov_.setSpacing(8)
+        self.offer_text = BodyLabel("", self.offer)
+        self.offer_text.setWordWrap(True)
+        self.offer_names = CaptionLabel("", self.offer)
+        self.offer_names.setWordWrap(True)
+        self.offer_names.setTextColor(QColor(96, 96, 96), QColor(200, 200, 200))
+        orow = QHBoxLayout()
+        orow.addStretch(1)
+        self.offer_no = PushButton(_("Decline"), self.offer)
+        self.offer_yes = PrimaryPushButton(_("Accept"), self.offer)
+        self.offer_no.clicked.connect(lambda: self.answer_offer(False))
+        self.offer_yes.clicked.connect(lambda: self.answer_offer(True))
+        orow.addWidget(self.offer_no)
+        orow.addWidget(self.offer_yes)
+        ov_.addWidget(self.offer_text)
+        ov_.addWidget(self.offer_names)
+        ov_.addLayout(orow)
+        self.offer.hide()
+        self.offer_id = None
+        lay.addWidget(self.offer)
+
         # QR card (or a "stopped" placeholder)
         self.stack = QStackedWidget(body)
         self.stack.setFixedHeight(268)
@@ -833,7 +906,7 @@ class Flyout(FramelessWindow):
         # text from the PC to the phone
         lay.addWidget(HorizontalSeparator(body))
         send_head = QHBoxLayout()
-        send_head.addWidget(CaptionLabel(_("Send text to phone"), body))
+        send_head.addWidget(CaptionLabel(_("Send to phone"), body))
         send_head.addStretch(1)
         self.send_status = CaptionLabel("", body)
         send_head.addWidget(self.send_status)
@@ -842,8 +915,9 @@ class Flyout(FramelessWindow):
         send_group.addLayout(send_head)
         send_row = QHBoxLayout()
         send_row.setSpacing(8)
-        self.send_box = PlainTextEdit(body)
-        self.send_box.setPlaceholderText(_("Enter to send, Shift+Enter for a new line"))
+        self.send_box = SendBox(body)
+        self.send_box.setPlaceholderText(_("Text, or paste or drop files. Enter sends."))
+        self.send_box.files_given.connect(self.send_files)
         self.send_box.setFixedHeight(64)
         self.send_box.installEventFilter(self)
         self.send_btn = PrimaryToolButton(FluentIcon.SEND, body)
@@ -851,11 +925,20 @@ class Flyout(FramelessWindow):
         self.send_btn.setToolTip(_("Send to phone"))
         self.send_btn.installEventFilter(ToolTipFilter(self.send_btn))
         self.send_btn.clicked.connect(self.send_text)
+        self.files_btn = ToolButton(FluentIcon.FOLDER_ADD, body)
+        self.files_btn.setFixedSize(40, 64)
+        self.files_btn.setToolTip(_("Send files to phone (you can also paste or drop them here)"))
+        self.files_btn.installEventFilter(ToolTipFilter(self.files_btn))
+        self.files_btn.clicked.connect(self.choose_files)
         send_row.addWidget(self.send_box, 1)
+        send_row.addWidget(self.files_btn)
         send_row.addWidget(self.send_btn)
         send_group.addLayout(send_row)
         lay.addLayout(send_group)
         self.sent_id = 0
+        self.sent_batch = 0
+        self.dialog_open = False
+        self.setAcceptDrops(True)            # files dropped anywhere on the flyout go to the phone
 
         # most recent files received from the phone
         lay.addWidget(HorizontalSeparator(body))
@@ -919,7 +1002,7 @@ class Flyout(FramelessWindow):
         self.copy_reset = QTimer(self, singleShot=True, interval=1500,
                                  timeout=lambda: self.copy_btn.setText(_("Copy phone link")))
         # who has the phone page open, refreshed while the flyout is showing
-        self.devices_timer = QTimer(self, interval=3000, timeout=self.refresh_devices)
+        self.devices_timer = QTimer(self, interval=3000, timeout=lambda: (self.refresh_devices(), self.refresh_offers()))
 
     def updateFrameless(self):
         # Like the library's version, plus Qt.Tool: no taskbar button, no Alt+Tab entry.
@@ -957,6 +1040,7 @@ class Flyout(FramelessWindow):
             self.note_moon = False
         self.refresh_devices()
         self.refresh_pending()
+        self.refresh_offers()
         self.status.setText(_("Running on {addr}", addr=f"{server.lan_ip()}:{server.CONFIG['port']}") if running
                             else self.idle_note or _("Server stopped"))
         self.copy_btn.setEnabled(running)
@@ -1156,7 +1240,72 @@ class Flyout(FramelessWindow):
 
     def mark_delivered(self, msg_id):
         if msg_id == self.sent_id:
+            self.sent_batch = 0
             self.send_status.setText(_("Delivered to phone ✓"))
+
+    def choose_files(self):
+        self.dialog_open = True     # the dialog takes focus; don't close the flyout for it
+        try:
+            files, _f = QFileDialog.getOpenFileNames(self, _("Send files to phone"), str(Path.home()))
+        finally:
+            self.dialog_open = False
+        self.show()
+        self.activateWindow()
+        if files:
+            self.send_files(files)
+
+    def send_files(self, files):
+        batch = server.send_files_to_phone(files)
+        if not batch:
+            self.send_status.setText(_("Nothing to send"))
+            return
+        self.sent_batch, self.sent_id = batch, 0
+        n = server.batch_progress(batch)[1]
+        self.send_status.setText(_n("Waiting for phone… ({n} file)", "Waiting for phone… ({n} files)", n))
+        self.send_status.setToolTip(_("It arrives when the PC Remote page is open on your phone."))
+
+    def mark_file_taken(self, batch):
+        if batch != self.sent_batch:
+            return
+        done, total = server.batch_progress(batch)
+        self.send_status.setText(_("Delivered to phone ✓") if done >= total
+                                 else _("{done} of {total} on the phone", done=done, total=total))
+
+    def dragEnterEvent(self, e):
+        if SendBox.local_files(e.mimeData()):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        files = SendBox.local_files(e.mimeData())
+        if files:
+            e.acceptProposedAction()
+            self.send_files(files)
+
+    def refresh_offers(self):
+        offers = server.pending_offers()
+        if offers:
+            o = offers[0]
+            self.offer_id = o["id"]
+            text = _n("{name} wants to send you {n} file ({size})", "{name} wants to send you {n} files ({size})",
+                      len(o["files"]), name=o["name"], size=fmt_size(o["total"]))
+            if len(offers) > 1:
+                text += "  " + _("(+{n} more)", n=len(offers) - 1)
+            self.offer_text.setText(text)
+            names = [f["name"] for f in o["files"]]
+            shown = ", ".join(names[:3]) + (" " + _("and {n} more", n=len(names) - 3) if len(names) > 3 else "")
+            self.offer_names.setText(self.offer_names.fontMetrics().elidedText(shown, Qt.ElideRight, 2 * 300))
+            self.offer_names.setToolTip("\n".join(f"{f['name']}  ({fmt_size(f['size'])})" for f in o["files"][:40]))
+        else:
+            self.offer_id = None
+        if self.offer.isVisible() != bool(offers) or offers:
+            self.offer.setVisible(bool(offers))
+            if self.isVisible():
+                self.adjustSize()
+
+    def answer_offer(self, accept):
+        if self.offer_id:
+            server.answer_offer(self.offer_id, accept)
+        self.refresh_offers()
 
     def copy_link(self):
         QGuiApplication.clipboard().setText(server.remote_url())
@@ -1224,6 +1373,8 @@ class Flyout(FramelessWindow):
             return
         if QApplication.activePopupWidget() is not None or QApplication.activeWindow() is not None:
             return  # a dropdown/menu of ours has focus
+        if self.dialog_open:
+            return  # the "send files" dialog
         self.hide()
 
     def resizeEvent(self, e):
@@ -1349,6 +1500,10 @@ def main():
     server.on_event = bridge.event.emit
     bridge.pc_text_seen.connect(flyout.mark_delivered)
     server.on_pc_text_seen = bridge.pc_text_seen.emit
+    bridge.pc_file_taken.connect(flyout.mark_file_taken)
+    server.on_pc_file_taken = bridge.pc_file_taken.emit
+    bridge.offers_changed.connect(flyout.refresh_offers)
+    server.on_offers_changed = bridge.offers_changed.emit   # called on server threads
 
     def on_remote_stop(who):
         srv.stop()

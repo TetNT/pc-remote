@@ -58,6 +58,7 @@ DEFAULTS = {
     "devices": {},                # approved / blocked phones and what each may do
     "allow_public_networks": False,   # off: pause the server on public Wi-Fi
     "language": "",               # "" = the Windows display language
+    "ask_before_receiving": True, # files from a phone wait until they're accepted on the PC
 }
 
 
@@ -405,7 +406,7 @@ def remove_device(did):
 ACTION_PERMS = {
     "volume": "media", "volume/up": "media", "volume/down": "media", "mute": "media",
     "playpause": "media", "next": "media", "prev": "media", "stop": "media",
-    "clipboard": "transfer", "upload": "transfer",
+    "clipboard": "transfer", "upload": "transfer", "offer": "transfer", "offer/status": "transfer",
     "sleep": "power", "shutdown": "power", "shutdown/cancel": "power",
     "server/stop": "manage", "device/block": "manage",
 }
@@ -836,6 +837,250 @@ def take_pc_text():
             pass
     return msg
 
+# ---------------------------------------------------------------- phone -> PC: asking first
+# Before a phone sends files it lists them (names and sizes) in an "offer". Unless the user
+# turned asking off, the PC shows the offer and nothing is written until it is accepted.
+# The phone then uploads exactly those files, each tied to the offer by its signature.
+
+OFFER_WAIT = 120               # seconds an offer waits for an answer on the PC
+OFFER_USE = 30 * 60            # seconds an accepted offer may be used to upload
+MAX_OFFERS = 10                # unanswered offers kept at once
+MAX_OFFER_FILES = 500
+
+_offers = {}
+_offers_lock = threading.Lock()
+on_offers_changed = None       # the tray app shows the waiting offers
+
+
+def _offers_changed():
+    if on_offers_changed:
+        try:
+            on_offers_changed()
+        except Exception:
+            pass
+
+
+def _expire_offers(now=None):
+    now = now or time.time()
+    for o in list(_offers.values()):
+        if o["state"] == "pending" and now - o["time"] > OFFER_WAIT:
+            o["state"] = "expired"
+            log(f"offer {o['id']} from {o['name']}: no answer, expired")
+        if now - o["time"] > OFFER_USE + OFFER_WAIT:
+            _offers.pop(o["id"], None)
+
+
+def make_offer(did, name, files):
+    """files: [{"name", "size"}]. -> (http status, reply)."""
+    clean = []
+    limit = int(CONFIG["max_upload_mb"]) * 1024 * 1024
+    for f in files[:MAX_OFFER_FILES]:
+        try:
+            size = int(f.get("size", -1))
+        except (TypeError, ValueError, AttributeError):
+            return 400, {"error": "bad file list"}
+        fname = safe_filename(str(f.get("name") or "upload"))
+        if size < 0:
+            return 400, {"error": "bad file list"}
+        if size > limit:
+            return 413, say("The file is larger than {mb} MB.", mb=CONFIG['max_upload_mb'])
+        clean.append({"name": fname, "size": size, "sent": False})
+    if not clean:
+        return 400, {"error": "no files"}
+    ask = bool(CONFIG.get("ask_before_receiving", True))
+    with _offers_lock:
+        _expire_offers()
+        # one waiting offer per device: a new one replaces it
+        for o in _offers.values():
+            if o["did"] == did and o["state"] == "pending":
+                o["state"] = "replaced"
+        if ask and sum(o["state"] == "pending" for o in _offers.values()) >= MAX_OFFERS:
+            return 429, say("Too many requests are waiting on the PC. Try again later.")
+        oid = secrets.token_hex(8)
+        _offers[oid] = {"id": oid, "did": did, "name": name, "files": clean, "time": time.time(),
+                        "state": "pending" if ask else "accepted",
+                        "total": sum(f["size"] for f in clean)}
+    log(f"offer {oid} from {name}: {len(clean)} file(s), {sum(f['size'] for f in clean):,} bytes"
+        + ("" if ask else " (accepted: asking is off)"))
+    if ask:
+        notify(_pc_n("{name} wants to send you {n} file. Click to review.",
+                     "{name} wants to send you {n} files. Click to review.", len(clean), name=name))
+        _offers_changed()
+    return 200, {"offer": oid, "state": _offers[oid]["state"]}
+
+
+def offer_state(did, oid):
+    with _offers_lock:
+        _expire_offers()
+        o = _offers.get(oid)
+        if not o or o["did"] != did:
+            return "gone"
+        return o["state"]
+
+
+def pending_offers():
+    with _offers_lock:
+        _expire_offers()
+        return [dict(o, files=[dict(f) for f in o["files"]])
+                for o in sorted(_offers.values(), key=lambda o: o["time"]) if o["state"] == "pending"]
+
+
+def answer_offer(oid, accept):
+    with _offers_lock:
+        o = _offers.get(oid)
+        if not o or o["state"] != "pending":
+            return False
+        o["state"] = "accepted" if accept else "declined"
+        o["time"] = time.time()         # the upload window starts now
+    log(f"offer {oid} from {o['name']}: {o['state']}")
+    _offers_changed()
+    return True
+
+
+def claim_offer_file(did, oid, name, size):
+    """An upload arrives: it must match a not-yet-sent file of an accepted offer."""
+    with _offers_lock:
+        _expire_offers()
+        o = _offers.get(oid)
+        if not o or o["did"] != did or o["state"] != "accepted":
+            return False
+        for f in o["files"]:
+            if not f["sent"] and f["name"] == name and f["size"] == size:
+                f["sent"] = True
+                return True
+    return False
+
+
+# ---------------------------------------------------------------- PC -> phone files
+# Files chosen, dropped or pasted on the PC wait in an outbox; the phone page sees a new
+# pc_files_id in /api/status, lists them and downloads each (or all as one .zip).
+
+OUTBOX_KEEP = 24 * 3600        # files stay offered this long
+OUTBOX_MAX = 100
+PASTE_DIR = DATA / "outbox"    # pasted images are saved here first
+
+_outbox = []                   # {"id", "batch", "path", "name", "size", "time", "taken"}
+_outbox_lock = threading.Lock()
+_outbox_seq = 0
+on_pc_file_taken = None        # the tray app shows "Downloaded on phone"
+
+
+def _prune_outbox():
+    now = time.time()
+    _outbox[:] = [f for f in _outbox if now - f["time"] < OUTBOX_KEEP][-OUTBOX_MAX:]
+
+
+def send_files_to_phone(paths):
+    """-> batch id (0 if none of the paths is a readable file)."""
+    global _outbox_seq
+    touch()
+    files = []
+    for p in paths:
+        p = Path(p)
+        try:
+            if p.is_file():
+                files.append((p, p.stat().st_size))
+        except OSError:
+            pass
+    if not files:
+        return 0
+    with _outbox_lock:
+        _prune_outbox()
+        batch = _outbox_seq + 1
+        for p, size in files:
+            _outbox_seq += 1
+            _outbox.append({"id": _outbox_seq, "batch": batch, "path": p, "name": p.name,
+                            "size": size, "time": time.time(), "taken": False})
+        _outbox[:] = _outbox[-OUTBOX_MAX:]
+    log(f"{len(files)} file(s) for phone queued ({sum(s for _, s in files):,} bytes)")
+    return batch
+
+
+def save_pasted_image(png_bytes):
+    """A pasted picture becomes a file in PASTE_DIR (older ones are cleaned up)."""
+    PASTE_DIR.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    for old in PASTE_DIR.glob("*.png"):
+        try:
+            if now - old.stat().st_mtime > OUTBOX_KEEP:
+                old.unlink()
+        except OSError:
+            pass
+    target = reserve_path(PASTE_DIR, time.strftime("Pasted image %Y-%m-%d %H-%M-%S.png"))
+    target.write_bytes(png_bytes)
+    return target
+
+
+def pc_files_id():
+    if not transfers_allowed()[0]:
+        return 0
+    with _outbox_lock:
+        _prune_outbox()
+        return _outbox[-1]["id"] if _outbox else 0
+
+
+def pc_files():
+    with _outbox_lock:
+        _prune_outbox()
+        return [{"id": f["id"], "batch": f["batch"], "name": f["name"], "size": f["size"],
+                 "time": f["time"], "image": f["path"].suffix.lower() in IMAGE_TYPES}
+                for f in _outbox]
+
+
+def outbox_file(fid):
+    with _outbox_lock:
+        return next((dict(f) for f in _outbox if f["id"] == fid), None)
+
+
+def batch_progress(batch):
+    """-> (downloaded, total) for the tray's status line."""
+    with _outbox_lock:
+        items = [f for f in _outbox if f["batch"] == batch]
+        return sum(f["taken"] for f in items), len(items)
+
+
+def _mark_taken(fids):
+    batches = set()
+    with _outbox_lock:
+        for f in _outbox:
+            if f["id"] in fids and not f["taken"]:
+                f["taken"] = True
+                batches.add(f["batch"])
+    for b in batches:
+        if on_pc_file_taken:
+            try:
+                on_pc_file_taken(b)
+            except Exception:
+                pass
+
+
+IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif",
+               ".webp": "image/webp", ".heic": "image/heic", ".bmp": "image/bmp"}
+
+
+def _disposition(kind, name):
+    ascii_name = re.sub(r'[^\x20-\x7e]|["\\]', "_", name)
+    from urllib.parse import quote
+    return f'{kind}; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(name)}'
+
+
+class _ZipOut:
+    """Write-only stream for zipfile: it goes straight to the phone, counting bytes."""
+    def __init__(self, w):
+        self.w, self.n = w, 0
+
+    def write(self, b):
+        self.w.write(b)
+        self.n += len(b)
+        return len(b)
+
+    def tell(self):
+        return self.n
+
+    def flush(self):
+        self.w.flush()
+
+
 # ---------------------------------------------------------------- power
 
 NO_WINDOW = 0x08000000
@@ -1015,6 +1260,7 @@ class Handler(BaseHTTPRequestHandler):
                 out.update(get_status())
             if "transfer" in perms:
                 out["pc_text_id"] = pc_text_id()
+                out["pc_files_id"] = pc_files_id()
             if "manage" in perms:
                 out["devices"] = active_devices(did)
             return self.send_json(200, out)
@@ -1022,6 +1268,17 @@ class Handler(BaseHTTPRequestHandler):
             if self.gate("transfer"):
                 self.send_json(200, take_pc_text())
             return
+        if path == "/api/pc-files":
+            if self.gate("transfer"):
+                allowed, reason = transfers_allowed()
+                self.send_json(200, {"files": pc_files()} if allowed else reason)
+            return
+        m = re.fullmatch(r"/api/pc-file/(\d+)", path)
+        if m:
+            return self.send_pc_file(int(m.group(1)))
+        m = re.fullmatch(r"/api/pc-zip/([\d,]+)", path)
+        if m:
+            return self.send_pc_zip([int(x) for x in m.group(1).split(",") if x][:OUTBOX_MAX])
         self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
@@ -1044,10 +1301,11 @@ class Handler(BaseHTTPRequestHandler):
         if action not in ACTION_PERMS:
             return self.send_json(404, {"error": "unknown action"})
         if action == "upload":
-            # the file itself isn't signed (too big to hash in a phone's JavaScript); its name
-            # and size are, and someone who only listens can't change it on the way
+            # the file itself isn't signed (too big to hash in a phone's JavaScript); its offer,
+            # name and size are, and someone who only listens can't change them on the way
             message = ["POST\n/api/upload\n",
-                       f"{self.headers.get('X-Filename', '')}\n{self.headers.get('Content-Length', '')}"]
+                       f"{self.headers.get('X-Offer', '')}\n{self.headers.get('X-Filename', '')}\n"
+                       f"{self.headers.get('Content-Length', '')}"]
         else:
             if self.read_body() is None:
                 return
@@ -1064,13 +1322,13 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=remote_stop, name="remote-stop", daemon=True,
                              args=(self.client_address[0], rec["name"])).start()
             return
-        if action in ("upload", "clipboard"):
+        if action in ("upload", "clipboard", "offer"):
             allowed, reason = transfers_allowed()
             if not allowed:
                 log(f"refused {action}: not on the allowed network")
                 return self.send_json(403, reason)
         if action == "upload":
-            return self.handle_upload()
+            return self.handle_upload(did)
 
         data = {}
         if self.body:
@@ -1091,6 +1349,13 @@ class Handler(BaseHTTPRequestHandler):
                 change_volume(-int(data.get("step", 5)))
             elif action == "mute":
                 toggle_mute()
+            elif action == "offer":
+                files = data.get("files")
+                if not isinstance(files, list):
+                    return self.send_json(400, {"error": "bad file list"})
+                return self.send_json(*make_offer(did, rec["name"], files))
+            elif action == "offer/status":
+                return self.send_json(200, {"state": offer_state(did, str(data.get("offer", "")))})
             elif action == "clipboard":
                 text = str(data.get("text", ""))
                 if not text:
@@ -1224,8 +1489,9 @@ class Handler(BaseHTTPRequestHandler):
                 _ws_sockets.pop(sock, None)
             log(f"{self.client_address[0]}  touchpad disconnected")
 
-    def handle_upload(self):
-        """Raw file body; the original name comes URL-encoded in X-Filename."""
+    def handle_upload(self, did):
+        """Raw file body; the original name comes URL-encoded in X-Filename, and the accepted
+        offer it belongs to in X-Offer."""
         try:
             length = int(self.headers.get("Content-Length") or -1)
         except ValueError:
@@ -1235,9 +1501,12 @@ class Handler(BaseHTTPRequestHandler):
         if length > int(CONFIG["max_upload_mb"]) * 1024 * 1024:
             return self.send_json(413, say("The file is larger than {mb} MB.", mb=CONFIG['max_upload_mb']))
 
+        name = safe_filename(unquote(self.headers.get("X-Filename", "")) or "upload")
+        if not claim_offer_file(did, self.headers.get("X-Offer", ""), name, length):
+            log(f"refused upload of {name}: not part of an accepted offer")
+            return self.send_json(403, say("The PC didn't accept this file."))
         folder = upload_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        name = safe_filename(unquote(self.headers.get("X-Filename", "")) or "upload")
         target = reserve_path(folder, name)
         part = target.with_name(target.name + ".part")
         remaining = length
@@ -1262,6 +1531,89 @@ class Handler(BaseHTTPRequestHandler):
         log(f"received file: {target} ({length:,} bytes)")
         notify(_pc("Received {name}", name=target.name))
         self.send_json(200, {"ok": True, "name": target.name, "bytes": length})
+
+    def download_gate(self):
+        """Downloads are plain links (signed in the query string), so the phone can save them."""
+        if not self.gate("transfer"):
+            return False
+        allowed, reason = transfers_allowed()
+        if not allowed:
+            self.send_json(403, reason)
+            return False
+        touch()
+        return True
+
+    def send_pc_file(self, fid):
+        if not self.download_gate():
+            return
+        f = outbox_file(fid)
+        if not f:
+            return self.send_json(404, say("This file is no longer offered by the PC."))
+        inline = parse_qs(urlparse(self.path).query).get("view", [""])[0] == "1"
+        try:
+            fh = f["path"].open("rb")
+        except OSError as e:
+            log(f"cannot send {f['name']} to phone: {e!r}")
+            return self.send_json(404, say("This file is no longer on the PC."))
+        with fh:
+            size = os.fstat(fh.fileno()).st_size
+            self.send_response(200)
+            ctype = IMAGE_TYPES.get(f["path"].suffix.lower(), "application/octet-stream") if inline \
+                else "application/octet-stream"
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Disposition", _disposition("inline" if inline else "attachment", f["name"]))
+            self.send_header("Content-Length", str(size))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            sent = 0
+            try:
+                while chunk := fh.read(1024 * 1024):
+                    self.wfile.write(chunk)
+                    sent += len(chunk)
+                    touch()
+            except (ConnectionError, OSError):
+                log(f"phone stopped downloading {f['name']} after {sent:,} bytes")
+                return
+        log(f"phone {'showed' if inline else 'downloaded'} {f['name']} ({sent:,} bytes)")
+        _mark_taken({fid})          # a picture shown on the phone counts as delivered too
+
+    def send_pc_zip(self, fids):
+        import zipfile
+        if not self.download_gate():
+            return
+        items = [f for f in (outbox_file(i) for i in fids) if f]
+        if not items:
+            return self.send_json(404, say("This file is no longer offered by the PC."))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/zip")
+        self.send_header("Content-Disposition",
+                         _disposition("attachment", time.strftime("PC Remote %Y-%m-%d %H-%M.zip")))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()           # no length: HTTP/1.0, the end of the connection ends the file
+        self.close_connection = True
+        used = set()
+        try:
+            with zipfile.ZipFile(_ZipOut(self.wfile), "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+                for f in items:
+                    name, i = f["name"], 1
+                    while name.lower() in used:       # two files with the same name
+                        name = f"{Path(f['name']).stem} ({i}){Path(f['name']).suffix}"
+                        i += 1
+                    used.add(name.lower())
+                    try:
+                        with f["path"].open("rb") as src, z.open(name, "w", force_zip64=True) as dst:
+                            while chunk := src.read(1024 * 1024):
+                                dst.write(chunk)
+                                touch()
+                    except OSError as e:
+                        if isinstance(e, ConnectionError):
+                            raise
+                        log(f"zip for phone: skipped {f['name']}: {e!r}")
+        except (ConnectionError, OSError) as e:
+            log(f"phone stopped downloading the zip: {e!r}")
+            return
+        log(f"phone downloaded {len(items)} file(s) as a zip")
+        _mark_taken({f["id"] for f in items})
 
 
 def lan_ip():
@@ -1374,7 +1726,10 @@ class RemoteServer:
         with _dev_lock:
             _seen.clear()
             _pending.clear()
+        with _offers_lock:
+            _offers.clear()     # no phone can upload now; a waiting request would only confuse
         _changed()
+        _offers_changed()
         self.thread.join(timeout=5)
         self.thread = None
         log("PC Remote stopped")
