@@ -1018,6 +1018,8 @@ class Flyout(FramelessWindow):
         else:
             self.devices.setTextColor(QColor(96, 96, 96), QColor(200, 200, 200))
         self.devices.setVisible(True)
+        if self.isVisible():
+            self.adjustSize()       # the line may now wrap or have just appeared
 
     def fit_page(self):
         """Size the flyout to the page on show: QStackedWidget would make every page as tall as the
@@ -1196,7 +1198,10 @@ class Flyout(FramelessWindow):
 
     def place(self):
         """Bottom-right corner above the taskbar (or next to it if it's at the top/left)."""
-        screen = QGuiApplication.screenAt(self.cursor().pos()) or QGuiApplication.primaryScreen()
+        if not self.isVisible() or getattr(self, "place_screen", None) not in QGuiApplication.screens():
+            # Pick the screen when it opens; later re-placing (it grew) must not follow the mouse.
+            self.place_screen = QGuiApplication.screenAt(self.cursor().pos()) or QGuiApplication.primaryScreen()
+        screen = self.place_screen
         avail = screen.availableGeometry()
         full = screen.geometry()
         x = avail.right() - self.width() - MARGIN + 1
@@ -1205,6 +1210,7 @@ class Flyout(FramelessWindow):
             y = avail.top() + MARGIN
         if avail.left() > full.left():      # taskbar on the left
             x = avail.left() + MARGIN
+        y = max(y, avail.top() + MARGIN)   # never above the screen top either
         self.move(x, y)
 
     def event(self, e):
@@ -1219,6 +1225,13 @@ class Flyout(FramelessWindow):
         if QApplication.activePopupWidget() is not None or QApplication.activeWindow() is not None:
             return  # a dropdown/menu of ours has focus
         self.hide()
+
+    def resizeEvent(self, e):
+        # Lines and tiles can appear after the flyout is placed (a phone opens the page, a file
+        # arrives); the window then grows downward, behind the taskbar. Put it back in place.
+        super().resizeEvent(e)
+        if self.isVisible():
+            self.place()
 
     def hideEvent(self, e):
         self.hidden_at = time.monotonic()
