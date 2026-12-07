@@ -45,7 +45,7 @@
          PC Remote itself pauses on public networks unless that is allowed in its Settings. -->
     <desktop2:Extension Category="windows.firewallRules">
       <desktop2:FirewallRules Executable="PCRemote\PCRemote.exe">
-        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="all" LocalPortMin="{port}" LocalPortMax="{port}" />
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="all" LocalPortMin="{port_min}" LocalPortMax="{port_max}" />
       </desktop2:FirewallRules>
     </desktop2:Extension>
   </Extensions>

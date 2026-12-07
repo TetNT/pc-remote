@@ -7,7 +7,7 @@ $dir      = Split-Path -Parent $MyInvocation.MyCommand.Path
 $app      = Join-Path $dir 'tray.py'
 $python   = (Get-Command python).Source
 $pythonw  = Join-Path (Split-Path $python) 'pythonw.exe'
-$port     = (Get-Content (Join-Path $dir 'config.json') | ConvertFrom-Json).port
+$ports    = '8765-8774'   # the ports PC Remote > Settings > Port offers
 $taskName = 'PC Remote'
 $ruleName = 'PC Remote (LAN)'
 
@@ -27,8 +27,8 @@ foreach ($p in $profiles) {
 # 2. Firewall: allow the port on Private networks only, from the local subnet only.
 Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP `
-    -LocalPort $port -Profile Private -RemoteAddress LocalSubnet -Program $pythonw | Out-Null
-Write-Host "Firewall rule '$ruleName' added (TCP $port, Private networks, local subnet only)"
+    -LocalPort $ports -Profile Private -RemoteAddress LocalSubnet -Program $pythonw | Out-Null
+Write-Host "Firewall rule '$ruleName' added (TCP $ports, Private networks, local subnet only)"
 
 # 3. Start with Windows: your own startup entry (HKCU Run key), which the app's Settings
 #    can switch on and off without admin rights. Remove the older admin-only logon task.

@@ -105,7 +105,7 @@ def main():
     shutil.copytree(app, LAYOUT / "PCRemote")
     assets(LAYOUT / "Assets")
     values = {k: escape(str(v), {'"': "&quot;"}) for k, v in cfg.items() if isinstance(v, str)}
-    values["port"] = server.DEFAULTS["port"]
+    values["port_min"], values["port_max"] = min(appinfo.PORTS), max(appinfo.PORTS)
     values["resources"] = "\n".join(f'    <Resource Language="{lang}" />' for lang in cfg["languages"])
     manifest = (PKG / "AppxManifest.template.xml").read_text(encoding="utf-8").format(**values)
     (LAYOUT / "AppxManifest.xml").write_text(manifest, encoding="utf-8")

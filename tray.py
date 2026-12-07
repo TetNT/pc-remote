@@ -22,8 +22,8 @@ from PySide6.QtWidgets import (QApplication, QSizePolicy, QFrame, QHBoxLayout, Q
 
 import qrcode
 from qfluentwidgets import (BodyLabel, CaptionLabel, CardWidget, CheckBox, ComboBox, FluentIcon,
-                            HorizontalSeparator, HyperlinkButton, IconWidget, LineEdit, PlainTextEdit,
-                            PrimaryPushButton, PrimaryToolButton, PushButton, StrongBodyLabel, SwitchButton, Theme,
+                            HorizontalSeparator, IconWidget, LineEdit, PlainTextEdit,
+                            PrimaryPushButton, PrimaryToolButton, PushButton, ScrollArea, StrongBodyLabel, SwitchButton, Theme,
                             ToolTipFilter, TransparentPushButton, TransparentToolButton, isDarkTheme,
                             setTheme, setThemeColor)
 from qframelesswindow import FramelessWindow
@@ -210,9 +210,6 @@ class RecentRow(QWidget):
         head.setContentsMargins(0, 0, 0, 0)
         head.addWidget(CaptionLabel(_("Recent files"), self), 0, Qt.AlignVCenter)
         head.addStretch(1)
-        self.show_all = HyperlinkButton("", _("Show all"), self)
-        self.show_all.clicked.connect(self.open_folder)
-        head.addWidget(self.show_all)
         v.addLayout(head)
         self.tiles = QHBoxLayout()
         self.tiles.setSpacing(12)
@@ -233,17 +230,10 @@ class RecentRow(QWidget):
             self.tiles.addWidget(tile)
         self.tiles.addStretch(1)
         self.empty.setVisible(not files)
-        self.show_all.setVisible(bool(files))
 
     def open_file(self, path):
         if path.exists():
             os.startfile(path)
-        self.opened.emit()
-
-    def open_folder(self):
-        folder = server.upload_dir()
-        folder.mkdir(parents=True, exist_ok=True)
-        os.startfile(folder)
         self.opened.emit()
 
 
@@ -257,12 +247,13 @@ class SettingsPage(QWidget):
     back = Signal()
     changed = Signal()
     language_changed = Signal()
+    port_changed = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        v = QVBoxLayout(self)
-        v.setContentsMargins(14, 12, 20, 18)
-        v.setSpacing(6)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 12, 4, 0)
+        outer.setSpacing(8)
 
         head = QHBoxLayout()
         head.setSpacing(6)
@@ -273,8 +264,20 @@ class SettingsPage(QWidget):
         head.addWidget(back)
         head.addWidget(StrongBodyLabel(_("Settings"), self))
         head.addStretch(1)
-        v.addLayout(head)
-        v.addSpacing(8)
+        outer.addLayout(head)
+
+        # the settings scroll when the screen is too short for all of them
+        self.scroll = ScrollArea(self)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.enableTransparentBackground()
+        self.body = QWidget()
+        self.body.setStyleSheet("background: transparent")
+        self.scroll.setWidget(self.body)
+        outer.addWidget(self.scroll, 1)
+        v = QVBoxLayout(self.body)
+        v.setContentsMargins(0, 0, 16, 18)
+        v.setSpacing(6)
 
         def section(title, desc):
             box = QVBoxLayout()
@@ -373,11 +376,21 @@ class SettingsPage(QWidget):
         self.relink_reset = QTimer(self, singleShot=True, interval=4000, timeout=self.reset_relink)
         v.addSpacing(4)
         v.addWidget(self.relink)
+        v.addSpacing(14)
+
+        # Port (if another app already uses it)
+        v.addLayout(section("Port",
+                            "Change it if another app already uses this port. Phones then need to scan "
+                            "the new QR code and be approved again."))
+        self.port = ComboBox(self)
+        self.port.currentIndexChanged.connect(self.set_port)
+        v.addSpacing(4)
+        v.addWidget(self.port)
         v.addStretch(1)
 
     def load(self):
         """Read the current values (called each time the page is opened)."""
-        for w in (self.autostart, self.idle, self.net, self.public, self.lang):
+        for w in (self.autostart, self.idle, self.net, self.public, self.lang, self.port):
             w.blockSignals(True)
         saved = server.CONFIG.get("language", "")
         self.lang.setCurrentIndex(self.lang_codes.index(saved) if saved in self.lang_codes else 0)
@@ -407,8 +420,31 @@ class SettingsPage(QWidget):
         ids = [i.lower() for i, _ in self.net_values]
         self.net.setCurrentIndex(ids.index(saved_id.lower()) if saved_id.lower() in ids else 0)
 
-        for w in (self.autostart, self.idle, self.net, self.public, self.lang):
+        current = int(server.CONFIG["port"])
+        self.port_values = sorted(set(appinfo.PORTS) | {current})
+        self.port.clear()
+        for p in self.port_values:
+            ours = p == current and self.server_running()
+            self.port.addItem(str(p) if ours or server.port_free(p) else _("{port}  (used by another app)", port=p))
+        self.port.setCurrentIndex(self.port_values.index(current))
+
+        for w in (self.autostart, self.idle, self.net, self.public, self.lang, self.port):
             w.blockSignals(False)
+
+    server_running = staticmethod(lambda: False)   # set by the flyout
+
+    def sizeHint(self):
+        """As tall as all the settings, but no taller than the screen (the rest scrolls)."""
+        hint = super().sizeHint()
+        want = self.body.sizeHint().height() + 12 + 40 + 8
+        screen = QGuiApplication.screenAt(self.cursor().pos()) or QGuiApplication.primaryScreen()
+        room = screen.availableGeometry().height() - 2 * MARGIN - 8
+        hint.setHeight(min(want, room))
+        return hint
+
+    def set_port(self, index):
+        if 0 <= index < len(self.port_values) and self.port_values[index] != int(server.CONFIG["port"]):
+            self.port_changed.emit(self.port_values[index])
 
     def set_autostart(self, on):
         try:
@@ -690,6 +726,7 @@ class Flyout(FramelessWindow):
         self.note_moon = False  # stopped for inactivity: the tray icon gets a moon
         self.note_tip = ""      # tray tooltip while stopped for that reason
         self.paused_public = False  # paused because we're on a public network
+        self.port_busy = None       # the port another app was using when we tried to start
         self.titleBar.hide()
         self.setResizeEnabled(False)
         self.setStyleSheet("Flyout{background: transparent}")
@@ -780,6 +817,10 @@ class Flyout(FramelessWindow):
         self.off_sub.setFixedWidth(300)
         ov.addWidget(self.off_text, 0, Qt.AlignHCenter)
         ov.addWidget(self.off_sub, 0, Qt.AlignHCenter)
+        self.port_btn = PrimaryPushButton("", off_page)   # "Use port 8766" when ours is taken
+        self.port_btn.clicked.connect(lambda: self.change_port(self.port_btn.property("port")))
+        ov.addSpacing(4)
+        ov.addWidget(self.port_btn, 0, Qt.AlignHCenter)
 
         self.stack.addWidget(qr_page)
         self.stack.addWidget(off_page)
@@ -860,6 +901,8 @@ class Flyout(FramelessWindow):
         self.settings.changed.connect(self.refresh)
         self.settings.changed.connect(lambda: self.network_check())
         self.settings.language_changed.connect(self.restart_requested.emit)
+        self.settings.server_running = lambda: self.srv.running
+        self.settings.port_changed.connect(self.change_port)
         self.pages.addWidget(self.settings)
         # --- devices page and the per-device editor
         self.devices_page = DevicesPage(self)
@@ -933,7 +976,20 @@ class Flyout(FramelessWindow):
         if running:
             self.qr.setPixmap(qr_pixmap(server.remote_url(), 208, self.devicePixelRatioF()))
         self.stack.setCurrentIndex(0 if running else 1)
-        if not running and self.paused_public:
+        self.port_btn.setVisible(False)
+        if not running and self.port_busy:
+            free = server.next_free_port(after=self.port_busy)
+            self.off_text.setText(_("Port {port} is used by another app", port=self.port_busy))
+            if free:
+                self.off_sub.setText(_("Switch to another port to start PC Remote. Phones then need to scan "
+                                       "the new QR code and be approved again."))
+                self.port_btn.setText(_("Use port {port}", port=free))
+                self.port_btn.setProperty("port", free)
+                self.port_btn.setVisible(True)
+            else:
+                self.off_sub.setText(_("All of PC Remote's ports are in use. Close the other app, then turn "
+                                       "PC Remote on again."))
+        elif not running and self.paused_public:
             self.off_text.setText(_("{name} is a public network", name=getattr(self, "pause_net", "?")))
             self.off_sub.setText(_("PC Remote starts again by itself on a private network. "
                                    "To use it here, allow public networks in Settings."))
@@ -1030,15 +1086,36 @@ class Flyout(FramelessWindow):
             if reason:
                 self.pause_for_public(reason)   # the switch stays off; the status says why
                 return
-            try:
-                self.srv.start()
-            except OSError:
-                pass
+            self.try_start()
         else:
             self.paused_public = False          # turned off by hand: don't start again by itself
             self.srv.stop()
         self.refresh()
         self.window_state_changed()
+
+    def try_start(self):
+        """Start the server; if the port is taken, remember it (the flyout then offers another one)."""
+        try:
+            self.srv.start()
+            self.port_busy = None
+            return True
+        except OSError:
+            self.port_busy = int(server.CONFIG["port"])
+            return False
+
+    def change_port(self, port):
+        if not port:
+            return
+        was_running = self.srv.running
+        self.srv.stop()
+        server.save_config(port=int(port))
+        server.log(f"port changed to {port}")
+        if was_running or self.port_busy:
+            self.try_start()
+        self.refresh()
+        self.window_state_changed()
+        if self.pages.currentIndex() == 1:
+            self.settings.load()
 
     def pause_for_public(self, reason):
         self.srv.stop()
@@ -1328,9 +1405,8 @@ def main():
         elif not reason and flyout.paused_public and not srv.running:
             flyout.paused_public = False
             flyout._logged_pause = ""
-            try:
-                srv.start()
-            except OSError:
+            if not flyout.try_start():
+                update_tray()
                 return
             server.log("resumed: no longer on a public network")
             update_tray()
@@ -1348,12 +1424,10 @@ def main():
     if reason:
         flyout.pause_for_public(reason)
     else:
-        try:
-            srv.start()
-        except OSError:
+        if not flyout.try_start():
             QTimer.singleShot(1000, lambda: tray.showMessage(
-                APP, _("Port {port} is already in use. Is another copy running?", port=server.CONFIG['port']),
-                icon_off, 5000))
+                APP, _("Port {port} is used by another app. Click to choose another port.",
+                       port=server.CONFIG['port']), icon_off, 5000))
     update_tray()
     tray.show()
 

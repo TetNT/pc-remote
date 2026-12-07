@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent          # the code and its pages (inside
 FROZEN = bool(getattr(sys, "frozen", False))
 VERSION = "1.0.0"
 STARTUP_TASK_ID = "PCRemoteStartup"            # must match AppxManifest.xml
+PORTS = range(8765, 8775)                     # the choices in Settings; the package firewall rule covers them
 
 
 def package_family_name():

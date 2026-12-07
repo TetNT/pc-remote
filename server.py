@@ -1304,6 +1304,27 @@ def qr_page():
 </body></html>"""
 
 
+def port_free(port):
+    """True if nothing else listens on this port (checked the same way the server binds it)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("0.0.0.0", int(port)))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def next_free_port(after=None):
+    """The first free port of appinfo.PORTS, trying the ones after `after` first; None if all are taken."""
+    ports = list(appinfo.PORTS)
+    if after in ports:
+        i = ports.index(after) + 1
+        ports = ports[i:] + ports[:i - 1]
+    return next((p for p in ports if p != after and port_free(p)), None)
+
+
 class _Server(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second copy bind the same port silently;
     # turn it off so a duplicate instance fails instead of shadowing the first.
@@ -1334,7 +1355,7 @@ class RemoteServer:
         try:
             self.httpd = _Server(("0.0.0.0", port), Handler)
         except OSError as e:
-            log(f"cannot listen on port {port} (already running?): {e}")
+            log(f"cannot listen on port {port} (used by another app): {e}")
             raise
         self.thread = threading.Thread(target=self.httpd.serve_forever, name="http", daemon=True)
         self.thread.start()

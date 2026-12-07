@@ -44,9 +44,8 @@ To check the parts that talk to Windows (network, volume, startup) without openi
   The installed app starts fresh: it makes a new phone link, so scan its QR code and approve your phone again.
   The portable zip keeps its files in `%LOCALAPPDATA%\PC Remote`.
 - **Start with Windows** uses the package's startup task. It is on after the first start; the switch in Settings and Task Manager > Startup apps both control it. If you install the package, turn off "Start with Windows" in the copy that runs from source, or both will try to start.
-- **Firewall:** the package adds its own inbound rule for TCP port 8765, so there is no firewall prompt.
+- **Firewall:** the package adds its own inbound rule for TCP ports 8765–8774 (the choices in Settings > Port), so there is no firewall prompt.
   The rule covers all network types; PC Remote itself still pauses on public networks unless you allow them in Settings.
-  If you change `port` in the config, the rule no longer matches.
 - Received files still go to `Downloads\PC Remote`.
 
 ## Publishing in the Microsoft Store
