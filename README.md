@@ -2,6 +2,14 @@
 
 Control your Windows PC from your phone over your home Wi-Fi. There's no app to install on the phone: scan a QR code from the tray icon and the remote opens in the phone's browser.
 
+<p align="center">
+  <img src="docs/pc-app.png" alt="PC Remote tray flyout on Windows" height="520">
+  &nbsp;&nbsp;
+  <img src="docs/phone.png" alt="PC Remote page on the phone" height="520">
+</p>
+
+<p align="center"><a href="https://buymeacoffee.com/appinbound"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a></p>
+
 ## Features
 
 - **Volume and media:** volume slider, mute, play/pause, previous and next.
@@ -34,3 +42,11 @@ PC Remote is meant for a **trusted home network**. Please read this before using
 - **Only approve phones you recognise.** Check that the device id shown on the PC matches the phone's screen. Give each phone only the permissions it needs; Power and "manage other devices" are off by default.
 - **Public networks:** PC Remote pauses itself on networks Windows marks as public, unless you allow them in Settings. You can also restrict file and touchpad access to one network.
 - **No cloud:** everything stays on your PC and local network. Nothing is sent to the developer or third parties.
+
+## Support
+
+If PC Remote is useful to you, you can [buy me a coffee](https://buymeacoffee.com/appinbound). Thank you!
+
+## License
+
+[MIT](LICENSE)
