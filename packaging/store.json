@@ -1,0 +1,10 @@
+{
+  "_note": "For a Microsoft Store upload, replace identity_name, publisher and publisher_display_name with the values Partner Center shows under Product management > Product identity. The defaults work for testing on this PC.",
+  "identity_name": "PCRemote.Dev",
+  "publisher": "CN=PC Remote Dev",
+  "publisher_display_name": "PC Remote",
+  "display_name": "PC Remote",
+  "description": "Control this PC from your phone: volume, media, touchpad, files and text.",
+  "version": "1.0.0.0",
+  "languages": ["en-US", "de-DE", "fr-FR", "es-ES", "nl-NL", "ru-RU", "uk-UA"]
+}

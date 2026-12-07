@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PC Remote">
+<meta name="theme-color" content="#111214">
+<title>PC Remote</title>
+<style>
+  :root {
+    --bg: #111214; --card: #1c1d21; --btn: #2a2c32; --btn-active: #3a3d45;
+    --text: #f2f3f5; --muted: #8b8f98; --accent: #4c8dff; --danger: #e5484d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none; }
+  main { max-width: 440px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 24px); }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; }
+  #conn { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  #conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #conn.ok::before { background: #30a46c; }
+  #conn.bad::before { background: var(--danger); }
+  section { background: var(--card); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+  .label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px;
+    display: flex; justify-content: space-between; }
+  #volnum { color: var(--text); font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; }
+  .row { display: flex; gap: 10px; }
+  button { flex: 1; border: 0; border-radius: 14px; background: var(--btn); color: var(--text);
+    font: inherit; font-size: 26px; height: 64px; cursor: pointer; touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center; }
+  button:active { background: var(--btn-active); transform: scale(.97); }
+  button.big { height: 84px; font-size: 34px; }
+  button.on { background: var(--accent); }
+  button.text { font-size: 17px; font-weight: 600; }
+  button.danger { background: #3a1d20; color: #ff9592; }
+  input[type=range] { width: 100%; height: 44px; margin: 0 0 12px; -webkit-appearance: none; appearance: none; background: transparent; }
+  input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px;
+    background: linear-gradient(to right, var(--accent) var(--p, 50%), var(--btn) var(--p, 50%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -10px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  input.muted::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--muted) var(--p, 50%), var(--btn) var(--p, 50%)); }
+  #banner { display: none; background: #3a1d20; color: #ffd1cf; border-radius: 14px; padding: 14px; margin-bottom: 14px;
+    align-items: center; gap: 12px; }
+  #banner.show { display: flex; }
+  #banner span { flex: 1; }
+  #banner button { flex: 0 0 auto; height: 44px; padding: 0 18px; font-size: 16px; background: #fff; color: #111; }
+  textarea { width: 100%; min-height: 84px; resize: vertical; margin: 0 0 10px; padding: 12px;
+    border: 0; border-radius: 14px; background: var(--btn); color: var(--text);
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;  /* 16px: no iOS zoom */
+    -webkit-user-select: text; user-select: text; outline: none; }
+  textarea:focus { box-shadow: 0 0 0 2px var(--accent); }
+  button.primary { background: var(--accent); flex: 2; }
+  button.primary:active { background: #3b7cf0; }
+  button:disabled { opacity: .45; }
+  #progress { display: none; height: 8px; border-radius: 4px; background: var(--btn); margin-top: 12px; overflow: hidden; }
+  #progress.show { display: block; }
+  #progressBar { height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  #sendMsg { font-size: 14px; color: var(--muted); margin-top: 10px; min-height: 1.3em; word-break: break-word; }
+  #sendMsg.ok { color: #4cc38a; }
+  #sendMsg.bad { color: #ff9592; }
+  #fromPc { display: none; box-shadow: 0 0 0 2px var(--accent) inset; }
+  #fromPc.show { display: block; }
+  #fromPcTime { text-transform: none; letter-spacing: 0; }
+  #fromPcText { white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto;
+    background: var(--btn); border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    font-size: 16px; -webkit-user-select: text; user-select: text; }
+  #err { color: #ff9592; font-size: 14px; text-align: center; min-height: 1.3em; }
+  #devices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 15px; }
+  #devices div { display: flex; justify-content: space-between; gap: 10px; }
+  #devices .ip { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #devWarn { display: none; color: #ffb35c; font-size: 14px; margin-bottom: 12px; line-height: 1.4; }
+  #devWarn.show { display: block; }
+  #offDone { display: none; text-align: center; padding: 40px 18px; color: var(--muted); }
+  body.off #offDone { display: block; }
+  body.off main > *:not(header):not(#offDone):not(#langBox) { display: none; }
+  /* until the PC has approved this device, and for sections it may not use */
+  #gate { display: none; text-align: center; padding: 34px 18px; color: var(--muted); line-height: 1.5; }
+  #gate b { color: var(--text); font-size: 19px; }
+  #gate .id { font-variant-numeric: tabular-nums; color: var(--text); }
+  body.gated #gate { display: block; }
+  body.gated main > *:not(header):not(#gate):not(#langBox) { display: none; }
+  body:not(.ready) [data-perm], [data-perm].nope { display: none; }
+  #devices button { flex: 0 0 auto; height: 32px; padding: 0 12px; font-size: 14px; font-weight: 600;
+    border-radius: 9px; background: #3a1d20; color: #ff9592; }
+  #devices div { align-items: center; }
+  #langBox { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px;
+    font-size: 14px; color: var(--muted); }
+  #langBox select { font: inherit; color: var(--text); background: var(--btn); border: 0; border-radius: 9px;
+    padding: 6px 10px; font-size: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PC Remote</h1>
+    <div id="conn" data-i18n>connecting…</div>
+  </header>
+
+  <div id="banner"><span id="bannerText"></span><button id="cancelBtn" data-i18n>Cancel</button></div>
+
+  <section id="fromPc" data-perm="transfer">
+    <div class="label"><span data-i18n>From PC</span> <span id="fromPcTime"></span></div>
+    <div id="fromPcText"></div>
+    <div class="row">
+      <button class="text" id="dismissBtn" data-i18n>Dismiss</button>
+      <button class="text primary" id="copyPcBtn" data-i18n>Copy</button>
+    </div>
+  </section>
+
+  <section data-perm="media">
+    <div class="label"><span data-i18n>Volume</span> <span id="volnum">–</span></div>
+    <input id="vol" type="range" min="0" max="100" step="1" value="50">
+    <div class="row">
+      <button data-act="volume/down" data-i18n-label aria-label="Volume down">🔉</button>
+      <button id="muteBtn" data-act="mute" data-i18n-label aria-label="Mute">🔇</button>
+      <button data-act="volume/up" data-i18n-label aria-label="Volume up">🔊</button>
+    </div>
+  </section>
+
+  <section data-perm="media">
+    <div class="label" data-i18n>Media</div>
+    <div class="row">
+      <button class="big" data-act="prev" data-i18n-label aria-label="Previous">⏮</button>
+      <button class="big" data-act="playpause" data-i18n-label aria-label="Play / pause">⏯</button>
+      <button class="big" data-act="next" data-i18n-label aria-label="Next">⏭</button>
+    </div>
+  </section>
+
+  <section data-perm="mouse">
+    <div class="label" data-i18n>Mouse</div>
+    <div class="row">
+      <button class="text" id="touchpadBtn">🖱️&nbsp; <span data-i18n>Open touchpad</span></button>
+    </div>
+  </section>
+
+  <section data-perm="transfer">
+    <div class="label" data-i18n>Send to PC</div>
+    <textarea id="clipText" rows="3" data-i18n-ph placeholder="Type or paste text…"></textarea>
+    <div class="row">
+      <button class="text" id="pasteBtn" data-i18n>Paste</button>
+      <button class="text primary" id="clipBtn" data-i18n>Copy to PC clipboard</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="text" id="fileBtn" data-i18n>Send photos / files</button>
+    </div>
+    <input id="fileInput" type="file" multiple hidden>
+    <div id="progress"><div id="progressBar"></div></div>
+    <div id="sendMsg"></div>
+  </section>
+
+  <section data-perm="manage">
+    <div class="label"><span data-i18n>Open on</span> <span id="devCount" style="text-transform:none;letter-spacing:0"></span></div>
+    <div id="devices"></div>
+    <div id="devWarn" data-i18n>Not yours? Block it here: it can only be let back in from the PC.</div>
+    <div class="row">
+      <button class="text danger" id="serverOffBtn" data-i18n>Turn off PC Remote</button>
+    </div>
+  </section>
+
+  <section data-perm="power">
+    <div class="label" data-i18n>Power</div>
+    <div class="row">
+      <button class="text" id="sleepBtn" data-i18n>Sleep</button>
+      <button class="text danger" id="shutdownBtn" data-i18n>Shut down</button>
+    </div>
+  </section>
+
+  <div id="gate"></div>
+  <div id="err"></div>
+  <div id="offDone"><b style="color:var(--text)" data-i18n>PC Remote is off.</b><br><br>
+    <span data-i18n>Turn it back on from the tray icon on the PC.</span></div>
+  <div id="langBox"><span data-i18n>Language</span> <select id="lang"></select></div>
+</main>
+
+<script src="/i18n.js"></script>
+<script src="/pcr.js"></script>
+<script>
+  // Every request is signed by pcr.js (see there). The link secret is in the address after "#":
+  // keep it there, because an iPhone home-screen shortcut doesn't share storage with Safari.
+
+  I18N.apply();
+  const $ = (id) => document.getElementById(id);
+  {
+    const sel = $("lang");
+    sel.append(new Option(_("Automatic"), ""));
+    for (const [code, name] of Object.entries(I18N.LANGS)) sel.append(new Option(name, code));
+    sel.value = I18N.chosen;
+    sel.addEventListener("change", () => I18N.choose(sel.value));
+  }
+  const vol = $("vol"), volnum = $("volnum"), conn = $("conn"), err = $("err");
+  let dragging = false, countdownTimer = null;
+
+  function setConn(ok, text) {
+    conn.className = ok ? "ok" : "bad";
+    conn.textContent = text || (ok ? _("connected") : _("offline"));
+  }
+
+  function renderDevices(list) {
+    const box = $("devices");
+    box.replaceChildren(...list.map((d) => {
+      const row = document.createElement("div");
+      const name = document.createElement("span");
+      name.textContent = d.you ? _("{name} (this one)", { name: d.name }) : d.name;
+      const ip = document.createElement("span");
+      ip.className = "ip"; ip.textContent = d.ip;
+      row.append(name, ip);
+      if (!d.you) {
+        const b = document.createElement("button");
+        b.textContent = _("Block");
+        b.addEventListener("click", async () => {
+          if (!confirm(_("Block {name} ({ip})?\n\nIt is cut off now and can only be let back in from the PC.", d))) return;
+          await api("device/block", { id: d.id });
+        });
+        row.append(b);
+      }
+      return row;
+    }));
+    $("devCount").textContent = _n("{n} device", "{n} devices", list.length);
+    $("devWarn").classList.toggle("show", list.some((d) => !d.you));
+  }
+
+  let perms = [];
+  function showGate(j) {
+    document.body.classList.remove("ready");
+    document.body.classList.add("gated");
+    const g = $("gate");
+    if (j.state === "pending") {
+      g.innerHTML = `<b></b><br><br><span class="t1"></span><br><br><span class="t2"></span> <span class="id"></span><br>
+        <span class="t3"></span>`;
+      g.querySelector("b").textContent = _("Waiting for the PC");
+      g.querySelector(".t1").textContent = _("On the PC, click the PC Remote tray icon and choose what this device may do.");
+      g.querySelector(".t2").textContent = _("Device id");
+      g.querySelector(".t3").textContent = _("(the PC shows the same id)");
+      g.querySelector(".id").textContent = PCR.id;
+      setConn(true, _("waiting"));
+    } else if (j.state === "blocked") {
+      g.innerHTML = `<b></b><br><br><span></span>`;
+      g.querySelector("b").textContent = _("This device is blocked");
+      g.querySelector("span").textContent = _("It can be let back in from the PC: PC Remote > Devices.");
+      setConn(false, _("blocked"));
+    } else if (j.state === "badlink" || j.state === "nolink") {
+      g.innerHTML = `<b></b><br><br><span class="why"></span>`;
+      g.querySelector("b").textContent = _("Scan the QR code again");
+      g.querySelector(".why").textContent = I18N.err(j);
+      setConn(false, _("no link"));
+    } else {
+      g.textContent = I18N.err(j, _("Reload the page."));
+      setConn(false, _("refused"));
+    }
+  }
+
+  function render(s) {
+    if (s.perms) {
+      perms = s.perms;
+      document.body.classList.remove("gated");
+      document.body.classList.add("ready");
+      document.querySelectorAll("[data-perm]").forEach((el) => el.classList.toggle("nope", !perms.includes(el.dataset.perm)));
+      if (!perms.length) err.textContent = _("This device has no permissions yet. Choose some on the PC: PC Remote > Devices.");
+    }
+    if (s.pc_text_id !== undefined) checkPcText(s.pc_text_id);
+    if (s.devices) renderDevices(s.devices);
+    if (s.volume === undefined) return;
+    if (!dragging) vol.value = s.volume;
+    vol.style.setProperty("--p", vol.value + "%");
+    volnum.textContent = s.muted ? _("{v}% (muted)", { v: s.volume }) : `${s.volume}%`;
+    vol.classList.toggle("muted", s.muted);
+    $("muteBtn").classList.toggle("on", s.muted);
+  }
+
+  async function api(action, body, method = "POST") {
+    try {
+      const r = await PCR.request(method, "/api/" + action, method === "POST" ? JSON.stringify(body || {}) : "");
+      const j = r.json;
+      if (!r.ok) {               // the PC answered but refused (e.g. transfers locked to another network)
+        setConn(true);
+        if (j.state && !["approved", "stale", "badsig"].includes(j.state)) { showGate(j); return null; }
+        if (action === "clipboard") say(I18N.err(j, _("Refused by the PC")), "bad");
+        else err.textContent = I18N.err(j, _("Error {n}", { n: r.status }));
+        return null;
+      }
+      setConn(true); err.textContent = "";
+      render(j);
+      return j;
+    } catch (e) {
+      setConn(false); err.textContent = _("Can't reach the PC ({why})", { why: e.message });
+      return null;
+    }
+  }
+
+  // Buttons with data-act
+  document.querySelectorAll("button[data-act]").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (navigator.vibrate) navigator.vibrate(10);
+      api(b.dataset.act);
+    });
+  });
+
+  // Volume slider: throttle while dragging, always send the final value
+  let pending = null, sending = false;
+  async function flush() {
+    if (sending || pending === null) return;
+    sending = true;
+    const v = pending; pending = null;
+    await api("volume", { value: v });
+    sending = false;
+    flush();
+  }
+  vol.addEventListener("input", () => {
+    dragging = true;
+    vol.style.setProperty("--p", vol.value + "%");
+    volnum.textContent = vol.value + "%";
+    pending = +vol.value; flush();
+  });
+  vol.addEventListener("change", () => { dragging = false; pending = +vol.value; flush(); });
+
+  $("touchpadBtn").addEventListener("click", () => {
+    location.href = "/touchpad" + PCR.linkHash();
+  });
+
+  // ---- From PC: text sent from the PC's tray flyout
+  let pcText = "", shownPcId = 0, fetchingPc = false;
+  let dismissedPcId = +localStorage.getItem("pcremote_dismissed_pc") || 0;
+
+  async function checkPcText(id) {
+    if (!id || id === shownPcId || id <= dismissedPcId || fetchingPc) return;
+    fetchingPc = true;
+    try {
+      const r = await PCR.request("GET", "/api/pc-text");
+      const m = r.json;
+      if (r.ok && m.text) {
+        pcText = m.text; shownPcId = m.id;
+        $("fromPcText").textContent = m.text;
+        $("fromPcTime").textContent = new Date(m.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        $("copyPcBtn").textContent = _("Copy");
+        $("fromPc").classList.add("show");
+        $("fromPc").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } catch {}
+    fetchingPc = false;
+  }
+
+  // The page is plain http on your LAN, where Safari has no navigator.clipboard,
+  // so fall back to the classic select-and-copy (allowed inside a tap).
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false);
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px;";
+    document.body.appendChild(ta);
+    ta.contentEditable = "true"; ta.readOnly = false;
+    const range = document.createRange(); range.selectNodeContents(ta);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove(); sel.removeAllRanges();
+    return Promise.resolve(ok);
+  }
+
+  $("copyPcBtn").addEventListener("click", async () => {
+    const ok = await copyText(pcText);
+    $("copyPcBtn").textContent = ok ? _("Copied ✓") : _("Select the text and copy it");
+  });
+  $("dismissBtn").addEventListener("click", () => {
+    dismissedPcId = shownPcId;
+    localStorage.setItem("pcremote_dismissed_pc", String(shownPcId));
+    $("fromPc").classList.remove("show");
+  });
+
+  // ---- Send to PC: text -> clipboard
+  const sendMsg = $("sendMsg");
+  function say(text, cls = "") { sendMsg.textContent = text; sendMsg.className = cls; }
+
+  $("pasteBtn").addEventListener("click", async () => {
+    try { $("clipText").value = await navigator.clipboard.readText(); }
+    catch { $("clipText").focus(); say(_("Tap and hold in the box, then Paste.")); }
+  });
+  $("clipBtn").addEventListener("click", async () => {
+    const text = $("clipText").value;
+    if (!text) { say(_("Nothing to send."), "bad"); return; }
+    $("clipBtn").disabled = true;
+    const r = await api("clipboard", { text });
+    $("clipBtn").disabled = false;
+    if (r) { say(_n("Copied to PC clipboard ({n} character).", "Copied to PC clipboard ({n} characters).", r.chars), "ok"); $("clipText").value = ""; }
+  });
+
+  // ---- Send to PC: files -> folder (sent one by one, with progress)
+  function uploadOne(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/upload");
+      const name = encodeURIComponent(file.name || "upload");
+      // the name and size are signed; the PC checks them against what arrives
+      const signed = PCR.sign("POST", "/api/upload", `${name}\n${file.size}`);
+      for (const [h, v] of Object.entries(signed)) xhr.setRequestHeader(h, v);
+      xhr.setRequestHeader("X-Filename", name);
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
+      xhr.onload = () => {
+        let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
+        xhr.status === 200 ? resolve(j) : reject(new Error(I18N.err(j, "HTTP " + xhr.status)));
+      };
+      xhr.onerror = () => reject(new Error(_("connection lost")));
+      xhr.send(file);
+    });
+  }
+  const fmtMB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " " + _("MB");
+
+  $("fileBtn").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", async (ev) => {
+    const files = [...ev.target.files];
+    ev.target.value = "";
+    if (!files.length) return;
+    const total = files.reduce((s, f) => s + f.size, 0) || 1;
+    let done = 0, ok = 0;
+    $("fileBtn").disabled = true;
+    $("progress").classList.add("show");
+    for (const [i, f] of files.entries()) {
+      say(_("Sending {i} of {n}: {name} ({size})…", { i: i + 1, n: files.length, name: f.name, size: fmtMB(f.size) }));
+      try {
+        await uploadOne(f, (loaded) => { $("progressBar").style.width = ((done + loaded) / total * 100) + "%"; });
+        ok++;
+      } catch (e) {
+        say(_("Failed on {name}: {why}", { name: f.name, why: e.message }), "bad");
+        break;
+      }
+      done += f.size;
+      $("progressBar").style.width = (done / total * 100) + "%";
+    }
+    $("fileBtn").disabled = false;
+    setTimeout(() => { $("progress").classList.remove("show"); $("progressBar").style.width = "0"; }, 800);
+    if (ok === files.length) say(ok === 1 ? _("Sent {name} to the PC.", { name: files[0].name }) : _n("Sent {n} file to the PC.", "Sent {n} files to the PC.", ok), "ok");
+  });
+
+  // Turn the server off (it can only be turned back on at the PC)
+  $("serverOffBtn").addEventListener("click", async () => {
+    if (!confirm(_("Turn off PC Remote?\n\nEvery phone is disconnected. You can only turn it back on at the PC."))) return;
+    if (await api("server/stop")) {
+      stopped = true;
+      document.body.classList.add("off");
+      setConn(false, _("off"));
+    }
+  });
+
+  // Power
+  $("sleepBtn").addEventListener("click", () => {
+    if (confirm(_("Put the PC to sleep?"))) api("sleep");
+  });
+  $("shutdownBtn").addEventListener("click", async () => {
+    if (!confirm(_("Shut down the PC?"))) return;
+    const r = await api("shutdown");
+    if (r) startCountdown(r.delay || 10);
+  });
+  $("cancelBtn").addEventListener("click", async () => {
+    await api("shutdown/cancel");
+    stopCountdown();
+  });
+  function startCountdown(sec) {
+    stopCountdown();
+    $("banner").classList.add("show");
+    const tick = () => {
+      $("bannerText").textContent = sec > 0 ? _("Shutting down in {n}s…", { n: sec }) : _("Shutting down…");
+      if (sec-- <= 0) clearInterval(countdownTimer);
+    };
+    tick(); countdownTimer = setInterval(tick, 1000);
+  }
+  function stopCountdown() {
+    clearInterval(countdownTimer);
+    $("banner").classList.remove("show");
+  }
+
+  // Keep the slider in sync with changes made on the PC itself
+  let stopped = false;
+  async function poll() {
+    if (!stopped && document.visibilityState === "visible" && !dragging && !sending) await api("status", null, "GET");
+  }
+  document.addEventListener("visibilitychange", poll);
+  setInterval(poll, 3000);
+  poll();
+</script>
+</body>
+</html>

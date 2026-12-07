@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111214">
+<title>PC Remote – Touchpad</title>
+<style>
+  :root { --bg: #111214; --card: #1c1d21; --btn: #2a2c32; --btn-active: #3a3d45;
+    --text: #f2f3f5; --muted: #8b8f98; --accent: #4c8dff; --danger: #e5484d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+    background: var(--bg); color: var(--text);
+    font: 15px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body { display: flex; flex-direction: column; position: fixed; inset: 0;
+    padding: calc(env(safe-area-inset-top) + 24px) calc(env(safe-area-inset-right) + 10px)
+             calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px);
+    gap: 8px; }
+
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  a.back { color: var(--accent); text-decoration: none; font-size: 16px; padding: 6px 4px; }
+  #speedBox { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+  #speedBox input { width: 90px; accent-color: var(--accent); }
+  #conn { margin-left: auto; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  #conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #conn.ok::before { background: #30a46c; }
+  #conn.bad::before { background: var(--danger); }
+
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #pad { position: relative; background: var(--card); border-radius: 16px; touch-action: none;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); overflow: hidden; width: 100%; height: 100%; }
+  #hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; color: var(--muted); font-size: 14px; pointer-events: none; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; background: rgba(17,18,20,.88); font-size: 16px; line-height: 1.4; }
+  #msg.show { display: flex; }
+  #msg.show ~ #hint, #hint:has(~ #msg.show) { visibility: hidden; }
+
+  footer { display: flex; gap: 8px; height: 56px; flex: 0 0 auto; }
+  footer button { flex: 1; border: 0; border-radius: 12px; background: var(--btn); color: var(--text);
+    font: inherit; font-size: 15px; font-weight: 600; touch-action: none; }
+  footer button.held { background: var(--accent); }
+  @media (orientation: landscape) and (max-height: 500px) { footer { height: 48px; } }
+</style>
+</head>
+<body>
+  <header>
+    <a class="back" id="back" href="/">‹ Remote</a>
+    <label id="speedBox"><span data-i18n>Speed</span> <input id="speed" type="range" min="0.5" max="4" step="0.1"></label>
+    <div id="conn" data-i18n>connecting…</div>
+  </header>
+
+  <div id="stage">
+    <div id="pad">
+      <div id="hint"></div>
+      <div id="msg"></div>
+    </div>
+  </div>
+
+  <footer>
+    <button id="btnL" data-i18n>Left</button>
+    <button id="btnR" data-i18n>Right</button>
+  </footer>
+
+<script src="/i18n.js"></script>
+<script src="/pcr.js"></script>
+<script>
+  I18N.apply();
+  document.getElementById("back").href = "/" + PCR.linkHash();
+
+  const $ = (id) => document.getElementById(id);
+  const pad = $("pad"), hint = $("hint"), msgBox = $("msg"), conn = $("conn");
+  let speed = +(localStorage.getItem("pcremote_tp_speed") || 2);
+
+  // ---------------------------------------------------------------- connection
+  let ws = null, ready = false, retry = null;
+  function connect() {
+    clearTimeout(retry);
+    ws = new WebSocket(PCR.wsUrl());   // signed once when it opens (see pcr.js)
+    ws.onopen = () => { conn.className = "ok"; conn.textContent = _("connected"); };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m[0] === "hello") { ready = true; showMsg(""); }
+      else if (m[0] === "err") { ready = false; showMsg(_(m[1], m[2])); }
+    };
+    ws.onclose = () => {
+      ready = false;
+      conn.className = "bad"; conn.textContent = _("offline");
+      if (!msgBox.classList.contains("show") && document.visibilityState === "visible")
+        retry = setTimeout(connect, 1500);
+    };
+  }
+  const send = (m) => { if (ready && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  function showMsg(text) {
+    msgBox.textContent = text;
+    msgBox.classList.toggle("show", !!text);
+    if (text) { conn.className = "bad"; conn.textContent = _("not allowed"); }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && (!ws || ws.readyState > 1)) { showMsg(""); connect(); }
+  });
+
+  // ---------------------------------------------------------------- settings
+  hint.textContent = _("Move with one finger · tap to click · two fingers to scroll · two-finger tap to right-click · double-tap and drag to drag");
+  $("speed").value = speed;
+  $("speed").addEventListener("input", (e) => { speed = +e.target.value; localStorage.setItem("pcremote_tp_speed", speed); });
+  document.addEventListener("gesturestart", (e) => e.preventDefault());   // no pinch-zoom
+
+  // ---------------------------------------------------------------- batching (one message per frame)
+  let relX = 0, relY = 0, wheelX = 0, wheelY = 0, frame = 0;
+  function queue() { if (!frame) frame = requestAnimationFrame(flush); }
+  function flush() {
+    frame = 0;
+    const mx = Math.trunc(relX), my = Math.trunc(relY);
+    if (mx || my) { send(["m", mx, my]); relX -= mx; relY -= my; }
+    const wx = Math.trunc(wheelX), wy = Math.trunc(wheelY);
+    if (wx || wy) { send(["s", wx, wy]); wheelX -= wx; wheelY -= wy; }
+  }
+  function sendNow(m) { flush(); send(m); }   // clicks go after any pending movement
+
+  // ---------------------------------------------------------------- gestures
+  const TAP_MS = 250, TAP_MOVE = 8, DOUBLE_TAP_MS = 300;
+  let one = null;          // {x, y, sx, sy, t, lt, moved, pendingDrag}
+  let two = null;          // {cx, cy, t, moved}
+  let dragging = false, lastTap = { t: 0, x: 0, y: 0 };
+
+  function centroid(ts) {
+    let x = 0, y = 0;
+    for (const t of ts) { x += t.clientX; y += t.clientY; }
+    return [x / ts.length, y / ts.length];
+  }
+
+  pad.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    const ts = e.targetTouches, now = performance.now();
+    if (ts.length === 1 && !two) {
+      const t = ts[0];
+      const near = Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40;
+      one = { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t: now, lt: now, moved: false,
+              pendingDrag: now - lastTap.t < DOUBLE_TAP_MS && near };
+    } else if (ts.length === 2 && !dragging) {
+      one = null;
+      const [cx, cy] = centroid(ts);
+      two = { cx, cy, t: now, moved: false };
+    }
+  }, { passive: false });
+
+  pad.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    const ts = e.targetTouches, now = performance.now();
+    if (two && ts.length >= 2) {
+      const [cx, cy] = centroid(ts);
+      const dx = cx - two.cx, dy = cy - two.cy;
+      if (Math.hypot(dx, dy) > 2) two.moved = true;
+      // natural scrolling, like an iPhone or a Mac trackpad
+      wheelY += dy * 6; wheelX -= dx * 6;
+      two.cx = cx; two.cy = cy; queue();
+      return;
+    }
+    if (!one || ts.length !== 1) return;
+    const t = ts[0];
+    const dx = t.clientX - one.x, dy = t.clientY - one.y;
+    if (!one.moved && Math.hypot(t.clientX - one.sx, t.clientY - one.sy) > TAP_MOVE) {
+      one.moved = true;
+      if (one.pendingDrag && !dragging) { sendNow(["d", "l"]); dragging = true; }
+    }
+    // pointer acceleration: slow moves stay precise, fast swipes go far
+    const dt = Math.max(now - one.lt, 1), v = Math.hypot(dx, dy) / dt;   // px per ms
+    const gain = speed * (0.6 + Math.min(v, 2.5) * 1.1);
+    relX += dx * gain; relY += dy * gain; queue();
+    one.x = t.clientX; one.y = t.clientY; one.lt = now;
+  }, { passive: false });
+
+  function touchEnd(e) {
+    e.preventDefault();
+    const now = performance.now();
+    if (two) {
+      if (e.targetTouches.length === 0) {
+        if (!two.moved && now - two.t < TAP_MS) sendNow(["c", "r"]);   // two-finger tap
+        two = null;
+      }
+      return;
+    }
+    if (!one) return;
+    if (dragging) {
+      sendNow(["u", "l"]); dragging = false;
+    } else if (!one.moved && now - one.t < TAP_MS) {
+      sendNow(["c", "l"]);                                           // tap = click (2nd tap = double-click)
+      lastTap = one.pendingDrag ? { t: 0, x: 0, y: 0 } : { t: now, x: one.sx, y: one.sy };
+    }
+    one = null;
+  }
+  pad.addEventListener("touchend", touchEnd, { passive: false });
+  pad.addEventListener("touchcancel", touchEnd, { passive: false });
+
+  // ---------------------------------------------------------------- hold buttons
+  // Hold "Left" with your thumb and move with another finger to drag.
+  for (const [id, b] of [["btnL", "l"], ["btnR", "r"]]) {
+    const el = $(id);
+    el.addEventListener("touchstart", (e) => { e.preventDefault(); el.classList.add("held"); sendNow(["d", b]); }, { passive: false });
+    const up = (e) => { e.preventDefault(); if (el.classList.contains("held")) { el.classList.remove("held"); sendNow(["u", b]); } };
+    el.addEventListener("touchend", up, { passive: false });
+    el.addEventListener("touchcancel", up, { passive: false });
+  }
+
+  // keep the connection dot honest
+  setInterval(() => send(["p"]), 5000);
+
+  PCR.ready.then(connect);
+</script>
+</body>
+</html>

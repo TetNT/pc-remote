@@ -1,0 +1,14 @@
+# Per-PC state: the phone-link secret, approved devices and their keys. Never commit.
+config.json
+remote-url.txt
+logs/
+*.log
+*.log.old
+
+__pycache__/
+*.pyc
+
+# Build output and downloaded build tools (see packaging/README.md)
+packaging/build/
+packaging/dist/
+packaging/tools/
